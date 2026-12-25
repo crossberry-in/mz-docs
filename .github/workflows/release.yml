@@ -394,6 +394,15 @@ jobs:
               -e 's|cdn\.jsdelivr\.net/gh/crossberry-in/mozhi@\([A-Za-z0-9._-]*\)/wasm/dist|cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@\1/dist|g' \
               -e 's|cdn\.jsdelivr\.net/gh/crossberry-in/mozhi@\([A-Za-z0-9._-]*\)/wasm/sdk|cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@\1/sdk|g'
           sed -i 's|"url": "https://github.com/crossberry-in/mozhi"|"url": "https://github.com/crossberry-in/mozhi-wasm"|' package.json
+          # Regenerate SHA256SUMS AFTER the URL rewrite — the sums must
+          # describe exactly the files this repo serves at the tag (the
+          # rewrite changes bytes in files whose comments pin the CDN URL).
+          sha256sum dist/mozhi.wasm dist/mozhi.js dist/mozhi.min.js \
+              dist/mozhi.mjs dist/mozhi.min.mjs dist/mozhi.d.ts \
+              dist/mozhi.worker.js dist/mozhi.css \
+              sdk/mozhi-sdk.js sdk/mozhi-sdk.mjs sdk/mozhi-sdk.d.ts > SHA256SUMS
+          sed -i -E 's/^([0-9a-f]{64}) +/\1  /' SHA256SUMS
+          sha256sum -c SHA256SUMS
           echo "=== synced tree ==="; ls -la; ls -la dist
 
       - name: Commit, tag and release on mozhi-wasm
