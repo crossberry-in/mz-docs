@@ -37,7 +37,7 @@ You should see `Hello, world!` followed by `42`. No project scaffolding required
 
 ## Find your path
 
-Start with installation if you're new here. Already have Mozhi on your machine? Jump into the quick start and write something small. The [user's guide](/docs/user-guide/) covers the everyday workflow, and [understanding Mozhi code](/docs/understanding-coding/) shows how the language fits together.
+Start with installation if you're new here. Already have Mozhi on your machine? Jump into the quick start and write something small. The [user's guide](/docs/user-guide/) covers the everyday workflow, and [understanding Mozhi code](/docs/understanding-coding/) shows how the language fits together. To embed Mozhi in a browser or JavaScript application, see the [WebAssembly SDK guide](/docs/wasm/).
 
 ## A note on versions
 
