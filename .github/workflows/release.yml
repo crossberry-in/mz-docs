@@ -132,6 +132,10 @@ jobs:
           cp -r mozhi/wasm/sdk staging/sdk
           cp -r mozhi/wasm/examples staging/examples
           cp mozhi/wasm/package.json staging/
+          # npm metadata: point the repository at the distribution repo (the
+          # package content IS the mozhi-wasm tree), drop any stale
+          # subdirectory hint. JSON rewrite — always valid output.
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('staging/package.json'));p.repository={type:'git',url:'https://github.com/crossberry-in/mozhi-wasm'};fs.writeFileSync('staging/package.json',JSON.stringify(p,null,2)+'\n')"
           cp mozhi/wasm/README.md staging/
           cp mozhi/wasm/LICENSE staging/
           cp mozhi/wasm/SHA256SUMS staging/
