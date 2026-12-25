@@ -3,7 +3,7 @@ title: mz lib
 description: Discover Mozhi packages, inspect publisher and release data, use the Playground and run real Mozhi programs online.
 section: Development
 icon: package
-order: 12
+order: 22
 ---
 
 [mz lib](https://mzlib.vercel.app/) is the public package directory and developer platform for the **Mozhi** programming language. It provides package discovery, package verification/submission, publisher pages, package release information, an in-browser Playground and **Mz Run**.
