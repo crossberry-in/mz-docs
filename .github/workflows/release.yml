@@ -12,14 +12,22 @@ name: Release Mozhi WASM SDK
 #   publish  — commit dist/ to mozhi, tag it (vX.Y.Z) so jsDelivr serves
 #              version-pinned URLs, zip the package, publish a GitHub
 #              Release on mz-docs with the archive + assets.
-#   verify   — poll jsDelivr until every pinned URL answers 200.
+#   sync     — push the built package tree to the distribution repo
+#              crossberry-in/mozhi-wasm (root layout), tag it and publish
+#              the GitHub Release there. jsDelivr serves BOTH hosts:
+#                gh/crossberry-in/mozhi-wasm@<tag>/dist/<file>   (primary)
+#                gh/crossberry-in/mozhi@<tag>/wasm/dist/<file>   (source mirror)
+#              README.md and PLATFORMS.md are maintained directly in the
+#              mozhi-wasm repo and are NOT overwritten by the sync.
+#   verify   — poll jsDelivr until every pinned URL (both hosts) answers 200.
 #   npm      — publish @crossberry/mozhi-wasm (ONLY when explicitly enabled
 #              and NPM_TOKEN is configured; the package is not on npm yet).
 #
 # Secrets:
 #   MOZHI_SOURCE_TOKEN (or MOZHI_READ_TOKEN / MOZHI_DOCS_TOKEN fallback)
-#       PAT with contents:write on crossberry-in/mozhi — needed to push the
-#       dist commit and release tag. Only required when publish=true.
+#       PAT with contents:write on crossberry-in/mozhi AND
+#       crossberry-in/mozhi-wasm — needed to push the dist commits and
+#       release tags to both repos. Only required when publish=true.
 #   NPM_TOKEN
 #       npm automation token for the @crossberry scope. Only needed when
 #       npm_publish=true.
@@ -50,6 +58,7 @@ on:
 env:
   SRC_REPO: crossberry-in/mozhi
   DOC_REPO: crossberry-in/mz-docs
+  WASM_REPO: crossberry-in/mozhi-wasm
 
 permissions:
   contents: write
@@ -217,6 +226,11 @@ jobs:
 
             ## CDN (jsDelivr, version-pinned)
 
+            Primary host: [crossberry-in/mozhi-wasm](https://github.com/crossberry-in/mozhi-wasm)
+            (distribution repo, root layout — `gh/crossberry-in/mozhi-wasm@${{ inputs.version }}/dist/…`).
+            The URLs below use the source mirror path (`gh/crossberry-in/mozhi@${{ inputs.version }}/wasm/dist/…`);
+            both are served by jsDelivr and both are checked by the verify job.
+
             ```html
             <script src="https://cdn.jsdelivr.net/gh/crossberry-in/mozhi@${{ inputs.version }}/wasm/dist/mozhi.min.js"></script>
             <script>
@@ -273,43 +287,180 @@ jobs:
           fail_on_unmatched_files: true
 
   # ---------------------------------------------------------------------------
-  # Verify CDN URLs after publication (spec: "Verify CDN URLs after publication").
+  # Sync the built package to the distribution repo crossberry-in/mozhi-wasm
+  # (root layout). jsDelivr serves it at gh/mozhi-wasm@<tag>/dist/<file>.
   # ---------------------------------------------------------------------------
-  verify:
-    name: Verify CDN URLs
+  sync:
+    name: Sync package to mozhi-wasm
     if: ${{ inputs.publish }}
     needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve cross-repo write credential
+        id: creds
+        run: |
+          if [ -n "${MOZHI_SOURCE_TOKEN:-}" ]; then
+            echo "token=$MOZHI_SOURCE_TOKEN" >> "$GITHUB_OUTPUT"
+          elif [ -n "${MOZHI_READ_TOKEN:-}" ]; then
+            echo "token=$MOZHI_READ_TOKEN" >> "$GITHUB_OUTPUT"
+          elif [ -n "${MOZHI_DOCS_TOKEN:-}" ]; then
+            echo "token=$MOZHI_DOCS_TOKEN" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::publish=true requires MOZHI_SOURCE_TOKEN (or MOZHI_READ_TOKEN/MOZHI_DOCS_TOKEN) with contents:write on crossberry-in/mozhi and crossberry-in/mozhi-wasm."
+            exit 1
+          fi
+        env:
+          MOZHI_SOURCE_TOKEN: ${{ secrets.MOZHI_SOURCE_TOKEN }}
+          MOZHI_READ_TOKEN: ${{ secrets.MOZHI_READ_TOKEN }}
+          MOZHI_DOCS_TOKEN: ${{ secrets.MOZHI_DOCS_TOKEN }}
+
+      - name: Checkout the mozhi-wasm distribution repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.WASM_REPO }}
+          ref: main
+          path: mozhi-wasm
+          token: ${{ steps.creds.outputs.token }}
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: mozhi-wasm-${{ inputs.version }}
+          path: staging
+
+      - name: Sync package tree (repo-specific docs and sources are NOT overwritten)
+        working-directory: mozhi-wasm
+        run: |
+          # Release-built content comes from the build artifact: dist/, sdk/,
+          # examples/, package.json, LICENSE, SHA256SUMS.
+          # glue/, src/, test/, build.sh, README.md and PLATFORMS.md stay as
+          # maintained in THIS repo (build sources + repo-specific docs).
+          rm -rf dist sdk examples
+          cp -r ../staging/dist ../staging/sdk ../staging/examples .
+          cp ../staging/package.json ../staging/LICENSE ../staging/SHA256SUMS .
+          # Rewrite pinned CDN URLs to THIS repo's root layout (any tag), and
+          # point package.json at the distribution repo.
+          find dist sdk examples glue -type f \( -name '*.js' -o -name '*.mjs' -o -name '*.ts' -o -name '*.html' -o -name '*.css' -o -name '*.md' \) -print0 |
+            xargs -0 -r sed -i \
+              -e 's|cdn\.jsdelivr\.net/gh/crossberry-in/mozhi@\([A-Za-z0-9._-]*\)/wasm/dist|cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@\1/dist|g' \
+              -e 's|cdn\.jsdelivr\.net/gh/crossberry-in/mozhi@\([A-Za-z0-9._-]*\)/wasm/sdk|cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@\1/sdk|g'
+          sed -i 's|"url": "https://github.com/crossberry-in/mozhi"|"url": "https://github.com/crossberry-in/mozhi-wasm"|' package.json
+          echo "=== synced tree ==="; ls -la; ls -la dist
+
+      - name: Commit, tag and release on mozhi-wasm
+        working-directory: mozhi-wasm
+        env:
+          GH_TOKEN: ${{ steps.creds.outputs.token }}
+          TAG: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A dist sdk examples package.json LICENSE SHA256SUMS
+          if git diff --cached --quiet; then
+            echo "package tree unchanged — skipping commit"
+          else
+            git commit -m "release: mozhi-wasm ${TAG} (synced by mz-docs release.yml)"
+            git push origin main
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "tag ${TAG} already exists on ${WASM_REPO} — reusing it"
+          else
+            git tag -a "${TAG}" -m "Mozhi WebAssembly SDK ${TAG}"
+            git push origin "${TAG}"
+          fi
+          zip -qr "mozhi-wasm-${TAG}.zip" dist sdk examples package.json README.md PLATFORMS.md LICENSE SHA256SUMS
+          cat > notes.md <<'NOTES'
+          # Mozhi WebAssembly SDK
+
+          Run Mozhi in a browser with nothing but a CDN URL and JavaScript —
+          no Node.js, no npm install, no bundler, no backend.
+
+          ## CDN (jsDelivr, version-pinned)
+
+          ```html
+          <script src="https://cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@__TAG__/dist/mozhi.min.js"></script>
+          <script>
+              Mozhi.create({
+                  wasmURL: "https://cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@__TAG__/dist/mozhi.wasm"
+              }).then(async (mz) => {
+                  const r = await mz.run('print("Hello Mozhi!")');
+                  console.log(r.stdout);
+              });
+          </script>
+          ```
+
+          ```js
+          import { Mozhi } from
+              "https://cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@__TAG__/dist/mozhi.mjs";
+
+          const mz = await Mozhi.create();
+          const r = await mz.run(`print("Hello from Mozhi WASM!")`);
+          console.log(r.stdout);
+          ```
+
+          Platforms: any modern browser or Node.js >= 18 — Windows, macOS,
+          Linux, Android, iOS, ChromeOS, Raspberry Pi OS, Termux (see
+          PLATFORMS.md). Source of truth: crossberry-in/mozhi `wasm/`.
+          NOTES
+          sed -i "s|__TAG__|${TAG}|g" notes.md
+          if gh release view "${TAG}" -R "${WASM_REPO}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "mozhi-wasm-${TAG}.zip" SHA256SUMS dist/mozhi.wasm dist/mozhi.min.js dist/mozhi.min.mjs dist/mozhi.d.ts dist/mozhi.worker.js dist/mozhi.mjs -R "${WASM_REPO}" --clobber
+          else
+            gh release create "${TAG}" -R "${WASM_REPO}" \
+              --title "Mozhi WebAssembly SDK ${TAG}" \
+              --notes-file notes.md \
+              "mozhi-wasm-${TAG}.zip" SHA256SUMS dist/mozhi.wasm dist/mozhi.min.js dist/mozhi.min.mjs dist/mozhi.d.ts dist/mozhi.worker.js dist/mozhi.mjs
+          fi
+
+  # ---------------------------------------------------------------------------
+  # Verify CDN URLs after publication on BOTH hosts (spec: "Verify CDN URLs
+  # after publication").
+  # ---------------------------------------------------------------------------
+  verify:
+    name: Verify CDN URLs (both hosts)
+    if: ${{ inputs.publish }}
+    needs: [publish, sync]
     runs-on: ubuntu-latest
     steps:
       - name: Poll jsDelivr until every pinned URL is live
         run: |
           TAG="${{ inputs.version }}"
           FILES=(
-            wasm/dist/mozhi.wasm
-            wasm/dist/mozhi.js
-            wasm/dist/mozhi.min.js
-            wasm/dist/mozhi.mjs
-            wasm/dist/mozhi.min.mjs
-            wasm/dist/mozhi.d.ts
-            wasm/dist/mozhi.worker.js
-            wasm/sdk/mozhi-sdk.js
-            wasm/sdk/mozhi-sdk.mjs
-            wasm/sdk/mozhi-sdk.d.ts
+            https://cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@${TAG}/dist/mozhi.wasm
+            https://cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@${TAG}/dist/mozhi.js
+            https://cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@${TAG}/dist/mozhi.min.js
+            https://cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@${TAG}/dist/mozhi.mjs
+            https://cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@${TAG}/dist/mozhi.min.mjs
+            https://cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@${TAG}/dist/mozhi.d.ts
+            https://cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@${TAG}/dist/mozhi.worker.js
+            https://cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@${TAG}/sdk/mozhi-sdk.js
+            https://cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@${TAG}/sdk/mozhi-sdk.mjs
+            https://cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@${TAG}/sdk/mozhi-sdk.d.ts
+            https://cdn.jsdelivr.net/gh/crossberry-in/mozhi-wasm@${TAG}/examples/playground/index.html
+            https://cdn.jsdelivr.net/gh/${SRC_REPO}@${TAG}/wasm/dist/mozhi.wasm
+            https://cdn.jsdelivr.net/gh/${SRC_REPO}@${TAG}/wasm/dist/mozhi.js
+            https://cdn.jsdelivr.net/gh/${SRC_REPO}@${TAG}/wasm/dist/mozhi.min.js
+            https://cdn.jsdelivr.net/gh/${SRC_REPO}@${TAG}/wasm/dist/mozhi.mjs
+            https://cdn.jsdelivr.net/gh/${SRC_REPO}@${TAG}/wasm/dist/mozhi.min.mjs
+            https://cdn.jsdelivr.net/gh/${SRC_REPO}@${TAG}/wasm/dist/mozhi.d.ts
+            https://cdn.jsdelivr.net/gh/${SRC_REPO}@${TAG}/wasm/dist/mozhi.worker.js
+            https://cdn.jsdelivr.net/gh/${SRC_REPO}@${TAG}/wasm/sdk/mozhi-sdk.js
+            https://cdn.jsdelivr.net/gh/${SRC_REPO}@${TAG}/wasm/sdk/mozhi-sdk.mjs
+            https://cdn.jsdelivr.net/gh/${SRC_REPO}@${TAG}/wasm/sdk/mozhi-sdk.d.ts
           )
           {
-            echo "## jsDelivr URL verification (${TAG})"
+            echo "## jsDelivr URL verification (${TAG}) — both hosts"
             echo
-            echo "| File | URL | Status |"
-            echo "|---|---|---|"
+            echo "| URL | Status |"
+            echo "|---|---|"
           } >> "$GITHUB_STEP_SUMMARY"
 
           for attempt in $(seq 1 15); do
             pending=0
             summary_rows=""
-            for f in "${FILES[@]}"; do
-              url="https://cdn.jsdelivr.net/gh/${SRC_REPO}@${TAG}/${f}"
+            for url in "${FILES[@]}"; do
               code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo 000)
-              summary_rows="${summary_rows}| \`${f}\` | ${url} | ${code} |"$'\n'
+              summary_rows="${summary_rows}| ${url} | ${code} |"$'\n'
               if [ "$code" != "200" ]; then
                 pending=1
               fi
@@ -317,7 +468,7 @@ jobs:
             if [ "$pending" = "0" ]; then
               echo "$summary_rows" >> "$GITHUB_STEP_SUMMARY"
               echo
-              echo "All ${#FILES[@]} CDN URLs verified (attempt ${attempt})." >> "$GITHUB_STEP_SUMMARY"
+              echo "All ${#FILES[@]} CDN URLs verified on both hosts (attempt ${attempt})." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             echo "attempt ${attempt}/15: some URLs not warm yet — retrying in 60s"
@@ -325,7 +476,7 @@ jobs:
           done
 
           echo "$summary_rows" >> "$GITHUB_STEP_SUMMARY"
-          echo "::error::jsDelivr did not serve every URL within 15 minutes. Check https://data.jsdelivr.com/v1/packages/gh/${SRC_REPO}@${TAG} manually."
+          echo "::error::jsDelivr did not serve every URL within 15 minutes. Check https://data.jsdelivr.com/v1/packages/gh/crossberry-in/mozhi-wasm@${TAG} manually."
           exit 1
 
   # ---------------------------------------------------------------------------
