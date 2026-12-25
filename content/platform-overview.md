@@ -2,7 +2,7 @@
 title: Mozhi platform overview
 description: A repository-backed map of the Mozhi language, execution engines, tools, packages, integrations and current capability boundaries.
 section: Resources
-icon: layers
+icon: book
 order: 17
 ---
 
