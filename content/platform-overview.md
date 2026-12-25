@@ -3,7 +3,7 @@ title: Mozhi platform overview
 description: A repository-backed map of the Mozhi language, execution engines, tools, packages, integrations and current capability boundaries.
 section: Resources
 icon: book
-order: 17
+order: 23
 ---
 
 This page is the broad technical map of the **Mozhi** project, based on the `crossberry-in/mozhi` source repository, its changelog and tests, the separate `mz-docs` documentation project, and the `mz lib` application. It separates implemented source components from features proven in a particular released toolchain. A file or module existing in the repository does not, by itself, mean every CLI profile supports it.
