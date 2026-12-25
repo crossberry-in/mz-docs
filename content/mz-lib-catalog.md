@@ -8,7 +8,7 @@ order: 18
 
 This page records the package catalogue snapshot inspected from the private data index used by [mz lib](https://mzlib.vercel.app/). It is a point-in-time reference, not a replacement for the live catalogue.
 
-<text>Snapshot metadata in the repository: 23 December 2026 · 43 records · 41 verified records · 1 sample record.</text>
+**Snapshot metadata:** 23 December 2026 · 43 records · 41 verified records · 1 sample record.
 
 The catalogue is updated independently of this documentation. Open mz lib for current versions, release assets, platform metadata, files and download information. A verified listing means that the catalog's repository and manifest checks passed; it is not a security audit.
 
