@@ -98,6 +98,19 @@ jobs:
         with:
           node-version: 22
 
+      - name: Validate version consistency (tag = package.json = Cargo.toml)
+        working-directory: mozhi/wasm
+        run: |
+          TAG="${{ inputs.version }}"
+          WANT="${TAG#v}"
+          PKG=$(node -p "require('./package.json').version")
+          CARGO=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)
+          echo "tag=${WANT}  package.json=${PKG}  Cargo.toml=${CARGO}"
+          if [ "${PKG}" != "${WANT}" ] || [ "${CARGO}" != "${WANT}" ]; then
+            echo "::error::version out of sync — releasing ${TAG} requires wasm/package.json and wasm/Cargo.toml to be ${WANT}"
+            exit 1
+          fi
+
       - name: Set up Rust with wasm32 target
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -207,10 +220,30 @@ jobs:
           git tag -a "${TAG}" -m "Mozhi WebAssembly SDK ${TAG}"
           git push origin "${TAG}"
 
-      - name: Package mozhi-wasm archive
+      - name: Package mozhi-wasm archive + release metadata
         run: |
           cd staging
-          zip -qr "mozhi-wasm-${{ inputs.version }}.zip" dist sdk examples package.json README.md LICENSE SHA256SUMS
+          zip -qr "mozhi-wasm-${{ inputs.version }}.zip" dist sdk examples package.json README.md PLATFORMS.md LICENSE SHA256SUMS
+          TAG="${{ inputs.version }}"
+          cat > release-metadata.json <<JSON
+          {
+            "package": "@crossberry/mozhi-wasm",
+            "version": "${TAG#v}",
+            "tag": "${TAG}",
+            "built_from": "${SRC_REPO}@${{ inputs.mozhi_ref }}",
+            "distribution_repo": "${WASM_REPO}",
+            "cdn_primary": "https://cdn.jsdelivr.net/gh/${WASM_REPO}@${TAG}/dist/",
+            "cdn_mirror": "https://cdn.jsdelivr.net/gh/${SRC_REPO}@${TAG}/wasm/dist/",
+            "releases": {
+              "mz-docs": "https://github.com/${DOC_REPO}/releases/tag/wasm-${TAG}",
+              "mozhi-wasm": "https://github.com/${WASM_REPO}/releases/tag/${TAG}"
+            },
+            "platforms": {
+              "wasm": ["any modern browser or Node.js >= 18"],
+              "native_cli": ["windows-x86_64", "linux-x86_64", "linux-arm64", "macos-x86_64", "macos-arm64", "raspberry-pi-arm64 (64-bit OS)", "android-termux-arm64 (static musl build)"]
+            }
+          }
+          JSON
           ls -la
 
       - name: Create GitHub Release on mz-docs
@@ -278,6 +311,7 @@ jobs:
             Built from ${{ env.SRC_REPO }}@${{ inputs.mozhi_ref }}.
           files: |
             staging/mozhi-wasm-${{ inputs.version }}.zip
+            staging/release-metadata.json
             staging/SHA256SUMS
             staging/dist/mozhi.wasm
             staging/dist/mozhi.min.js
@@ -285,6 +319,21 @@ jobs:
             staging/dist/mozhi.d.ts
             staging/dist/mozhi.worker.js
           fail_on_unmatched_files: true
+
+      - name: Verify release assets (mz-docs)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.version }}"
+          sleep 10
+          ASSETS=$(gh api "repos/${DOC_REPO}/releases/tags/wasm-${TAG}" --jq '.assets[].name' 2>/dev/null || true)
+          echo "assets on wasm-${TAG}:"; echo "${ASSETS}"
+          MISSING=0
+          for want in "mozhi-wasm-${TAG}.zip" release-metadata.json SHA256SUMS mozhi.wasm mozhi.min.js mozhi.min.mjs mozhi.d.ts mozhi.worker.js; do
+            echo "${ASSETS}" | grep -qx "${want}" || { echo "::error::missing release asset: ${want}"; MISSING=1; }
+          done
+          [ "${MISSING}" = "0" ] || exit 1
+          echo "all 8 release assets present on ${DOC_REPO} wasm-${TAG}"
 
   # ---------------------------------------------------------------------------
   # Sync the built package to the distribution repo crossberry-in/mozhi-wasm
@@ -369,6 +418,18 @@ jobs:
             git push origin "${TAG}"
           fi
           zip -qr "mozhi-wasm-${TAG}.zip" dist sdk examples package.json README.md PLATFORMS.md LICENSE SHA256SUMS
+          cat > release-metadata.json <<JSON
+          {
+            "package": "@crossberry/mozhi-wasm",
+            "version": "${TAG#v}",
+            "tag": "${TAG}",
+            "distribution_repo": "${WASM_REPO}",
+            "source_repo": "${SRC_REPO}",
+            "cdn_primary": "https://cdn.jsdelivr.net/gh/${WASM_REPO}@${TAG}/dist/",
+            "cdn_mirror": "https://cdn.jsdelivr.net/gh/${SRC_REPO}@${TAG}/wasm/dist/",
+            "release": "https://github.com/${WASM_REPO}/releases/tag/${TAG}"
+          }
+          JSON
           cat > notes.md <<'NOTES'
           # Mozhi WebAssembly SDK
 
@@ -404,13 +465,22 @@ jobs:
           NOTES
           sed -i "s|__TAG__|${TAG}|g" notes.md
           if gh release view "${TAG}" -R "${WASM_REPO}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" "mozhi-wasm-${TAG}.zip" SHA256SUMS dist/mozhi.wasm dist/mozhi.min.js dist/mozhi.min.mjs dist/mozhi.d.ts dist/mozhi.worker.js dist/mozhi.mjs -R "${WASM_REPO}" --clobber
+            gh release upload "${TAG}" "mozhi-wasm-${TAG}.zip" release-metadata.json SHA256SUMS dist/mozhi.wasm dist/mozhi.min.js dist/mozhi.min.mjs dist/mozhi.d.ts dist/mozhi.worker.js dist/mozhi.mjs -R "${WASM_REPO}" --clobber
           else
             gh release create "${TAG}" -R "${WASM_REPO}" \
               --title "Mozhi WebAssembly SDK ${TAG}" \
               --notes-file notes.md \
-              "mozhi-wasm-${TAG}.zip" SHA256SUMS dist/mozhi.wasm dist/mozhi.min.js dist/mozhi.min.mjs dist/mozhi.d.ts dist/mozhi.worker.js dist/mozhi.mjs
+              "mozhi-wasm-${TAG}.zip" release-metadata.json SHA256SUMS dist/mozhi.wasm dist/mozhi.min.js dist/mozhi.min.mjs dist/mozhi.d.ts dist/mozhi.worker.js dist/mozhi.mjs
           fi
+          sleep 10
+          ASSETS=$(gh api "repos/${WASM_REPO}/releases/tags/${TAG}" --jq '.assets[].name' 2>/dev/null || true)
+          echo "assets on ${WASM_REPO} ${TAG}:"; echo "${ASSETS}"
+          MISSING=0
+          for want in "mozhi-wasm-${TAG}.zip" release-metadata.json SHA256SUMS mozhi.wasm mozhi.min.js mozhi.min.mjs mozhi.d.ts mozhi.worker.js; do
+            echo "${ASSETS}" | grep -qx "${want}" || { echo "::error::missing release asset on ${WASM_REPO}: ${want}"; MISSING=1; }
+          done
+          [ "${MISSING}" = "0" ] || exit 1
+          echo "all 8 release assets present on ${WASM_REPO} ${TAG}"
 
   # ---------------------------------------------------------------------------
   # Verify CDN URLs after publication on BOTH hosts (spec: "Verify CDN URLs
@@ -478,6 +548,54 @@ jobs:
           echo "$summary_rows" >> "$GITHUB_STEP_SUMMARY"
           echo "::error::jsDelivr did not serve every URL within 15 minutes. Check https://data.jsdelivr.com/v1/packages/gh/crossberry-in/mozhi-wasm@${TAG} manually."
           exit 1
+
+  # ---------------------------------------------------------------------------
+  # Final release report: GitHub Step Summary with the complete release state
+  # (repos, tags, releases, assets, CDN hosts, platforms).
+  # ---------------------------------------------------------------------------
+  report:
+    name: Final release report
+    if: ${{ inputs.publish }}
+    needs: [build, publish, sync, verify]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate release report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.version }}"
+          {
+            echo "# Release report — mozhi-wasm ${TAG}"
+            echo
+            echo "| Item | Value |"
+            echo "|---|---|";
+            echo "| Version | ${TAG} |"
+            echo "| Built from | ${SRC_REPO}@${{ inputs.mozhi_ref }} |"
+            MOZHI_SHA=$(gh api "repos/${SRC_REPO}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null || echo 'n/a')
+            WASM_SHA=$(gh api "repos/${WASM_REPO}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null || echo 'n/a')
+            echo "| mozhi tag ${TAG} | ${MOZHI_SHA} |"
+            echo "| mozhi-wasm tag ${TAG} | ${WASM_SHA} |"
+            echo "| mz-docs release | https://github.com/${DOC_REPO}/releases/tag/wasm-${TAG} |"
+            echo "| mozhi-wasm release | https://github.com/${WASM_REPO}/releases/tag/${TAG} |"
+            MZ_ASSETS=$(gh api "repos/${DOC_REPO}/releases/tags/wasm-${TAG}" --jq '.assets | length' 2>/dev/null || echo 0)
+            WASM_ASSETS=$(gh api "repos/${WASM_REPO}/releases/tags/${TAG}" --jq '.assets | length' 2>/dev/null || echo 0)
+            echo "| mz-docs release assets | ${MZ_ASSETS} |"
+            echo "| mozhi-wasm release assets | ${WASM_ASSETS} |"
+            echo "| CDN primary | https://cdn.jsdelivr.net/gh/${WASM_REPO}@${TAG}/dist/ (verified in the verify job) |"
+            echo "| CDN mirror | https://cdn.jsdelivr.net/gh/${SRC_REPO}@${TAG}/wasm/dist/ (verified in the verify job) |"
+            echo
+            echo "## Platforms"
+            echo
+            echo "- WASM runtime: any modern browser or Node.js >= 18 (Chrome, Firefox, Edge, Safari, Web Worker)"
+            echo "- Native CLI (separate release stream on ${DOC_REPO}): windows-x86_64, linux-x86_64/arm64, macos-x86_64/arm64, Raspberry Pi OS 64-bit (arm64), Android/Termux (static musl arm64)"
+            echo
+            echo "## Tests"
+            echo
+            echo "- build job: Node smoke suite against the REAL freshly built mozhi.wasm (15 assertions)"
+            echo "- distribution-repo test suite: UMD/CJS, multi-instance, memory stress, TypeScript compile, CDN asset checks"
+            echo "- verify job: all pinned jsDelivr URLs (both hosts) answered HTTP 200"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "report written to the run summary"
 
   # ---------------------------------------------------------------------------
   # Optional npm publication. Skipped unless explicitly requested AND the
