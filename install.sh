@@ -4,7 +4,7 @@
 # Mozhi is created by CrossberryWeb - https://crossberry.vercel.app (official)
 #
 #   curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh
-#   curl -fsSL https://github.com/crossberry-in/mz-docs/raw/main/install.sh | sh
+#   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh
 #
 # What it does:
 #   1. Auto-detects operating system, libc (glibc/musl) and CPU architecture.
@@ -149,7 +149,7 @@ usage() {
 Mozhi installer - pixel edition
 Created by CrossberryWeb - https://crossberry.vercel.app
 Usage: curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh -s -- [options]
-   or: curl -fsSL https://github.com/crossberry-in/mz-docs/raw/main/install.sh | sh -s -- [options]
+   or: curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh -s -- [options]
 Installs `mozhi` and a short `mz` command (mozhi --version == mz --version).
 Options:
   --version vX.Y.Z   pin a release (default: latest)
