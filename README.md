@@ -9,13 +9,13 @@ This README is a language user guide. It covers installing Mozhi, writing progra
 Install the latest published release:
 
 ```sh
-curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh
+curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh
 ```
 
-Direct GitHub installer alternative:
+The jsDelivr CDN serves the installer from the `main` branch of the `crossberry-in/mz-docs` repository. Cloudflare Worker origin fallback:
 
 ```sh
-curl -fsSL https://github.com/crossberry-in/mz-docs/raw/main/install.sh | sh
+curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh
 ```
 
 The installer detects the operating system, libc, and CPU architecture, verifies the downloaded binary with SHA-256 checksums, and installs `mozhi` and the `mz` shortcut into `~/.local/bin` by default.
