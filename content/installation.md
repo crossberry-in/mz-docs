@@ -18,7 +18,7 @@ curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh
 ### cdn 
 
 ```sh
-curl -fsSL https://fastly.jsdelivr.net/gh/crossberry-in/mz-doc@main/install.sh | bash
+curl -fsSL https://fastly.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | bash
 ```
 
 The installer detects the supported operating system, libc and CPU architecture, resolves an available release, verifies published SHA-256 checksums, installs the matching binary and performs its configured validation. The exact release and assets are determined by the installer at the time you run it.
