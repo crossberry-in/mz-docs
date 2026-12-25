@@ -5,17 +5,15 @@ section: Getting started
 icon: book
 order: 1
 ---
-Welcome to **Mozhi** — a programming language built around a simple idea: code should be easy to read, write, and understand. Whether you're exploring your first program or experimenting with native compilation, you're in the right place.
+Welcome to **Mozhi** — a programming language and toolchain built around a simple idea: code should be easy to read, write, and understand. Whether you're exploring your first program, building a package, embedding the WebAssembly runtime or experimenting with native compilation, you're in the right place.
 
 ## Meet Mozhi
 
-Mozhi (மொழி) means “language” in Tamil. It's a space for curious minds to turn ideas into programs, one small step at a time.
-
-These docs help you find your way around the language, understand the current toolchain, and build a strong foundation before going further.
+Mozhi (மொழி) means “language” in Tamil. These docs help you understand the language, its execution engines, the CLI, package ecosystem and current capability boundaries.
 
 ## Your first program
 
-A little code goes a long way. Save the following as `hello.mz`:
+Save the following as `hello.mz`:
 
 ```mozhi
 # A small beginning.
@@ -31,16 +29,21 @@ Run it with a compatible Mozhi installation:
 mz hello.mz
 ```
 
-You should see `Hello, world!` followed by `42`. No project scaffolding required.
-
-![A terminal window running mz hello.mz with the released 3.16.0 CLI, printing Hello, world! followed by 42](/images/term-hello.svg)
+You should see `Hello, world!` followed by `42`. The exact command surface depends on the CLI profile installed.
 
 ## Find your path
 
-Start with installation if you're new here. Already have Mozhi on your machine? Jump into the quick start and write something small. The [user's guide](/docs/user-guide/) covers the everyday workflow, and [understanding Mozhi code](/docs/understanding-coding/) shows how the language fits together. To embed Mozhi in a browser or JavaScript application, see the [WebAssembly SDK guide](/docs/wasm/).
+- New to Mozhi? Start with [installation](/docs/installation/) and the [quick start](/docs/quick-start/).
+- Learning the language? Read the [user guide](/docs/user-guide/), [variables](/docs/variables/) and [functions](/docs/functions/).
+- Building modules? Read [imports](/docs/imports/), the [package manager](/docs/package-manager/) and [binary modules](/docs/binary-modules/).
+- Embedding Mozhi in a browser or JavaScript application? Read the [WebAssembly SDK guide](/docs/wasm/).
+- Discovering reusable libraries? Visit [mz lib](https://mzlib.vercel.app/) and its [documentation](/docs/mz-lib/).
+- Need the full project map? Read the [Mozhi platform overview](/docs/platform-overview/).
 
-## A note on versions
+## Version and engine note
 
-The latest documented Mozhi release is **3.16.0**. Mozhi has more than one execution engine, and release numbers alone do not imply that every execution engine has the same feature set.
+Mozhi has multiple execution engines and distribution channels. Interpreter, native compiler/JIT, mozhi-fast VM, MZX consumers and browser WASM do not automatically share identical capabilities or release versions.
 
-The limited scalar native baseline recorded in these pages is the experimental **3.11.0** toolchain. This is a historical, verified baseline—not a claim that 3.16.0 has identical capabilities. Check the release notes and CLI help for the exact features included in your installed 3.16.0 distribution. See the roadmap before choosing an execution engine.
+The source changelog records version **3.19.1** on 25 December 2026 for a WASM SDK packaging fix; the WASM source package manifest currently declares **3.19.2**. These source-side version values do not prove that every native CLI release has the same version. Use `mz --version`, `mz help`, the selected distribution's release notes and the matching engine guide before relying on a feature.
+
+See the [Mozhi platform overview](/docs/platform-overview/) for the source map, engine differences, modules, bindings, MZX, WASM and known limitations.
