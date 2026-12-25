@@ -3,7 +3,7 @@ title: mz lib package catalogue
 description: Package catalogue snapshot and verified versus unverified status from the mz lib data index.
 section: Resources
 icon: package
-order: 18
+order: 24
 ---
 
 This page records the package catalogue snapshot inspected from the private data index used by [mz lib](https://mzlib.vercel.app/). It is a point-in-time reference, not a replacement for the live catalogue.
