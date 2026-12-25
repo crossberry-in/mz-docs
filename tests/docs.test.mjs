@@ -7,7 +7,7 @@ import { families } from '../lib/error-codes.mjs';
 
 test('documentation metadata is complete and consistently ordered', () => {
   const docs = getDocs();
-  assert.equal(docs.length, 19);
+  assert.equal(docs.length, 23);
   assert.equal(docs[0].slug, 'introduction');
   assert.equal(docs[0].href, '/');
   assert.equal(new Set(docs.map(d => d.slug)).size, docs.length);
