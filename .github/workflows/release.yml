@@ -1,0 +1,379 @@
+name: Release Mozhi WASM SDK
+
+# ==============================================================================
+# mozhi-wasm release pipeline (roadmap item 14: CDN SDK Distribution).
+#
+# Runs IN THIS PUBLIC REPO (crossberry-in/mz-docs — releases allowed here,
+# matching the existing binary-release pattern) and drives everything:
+#
+#   build    — checkout mozhi, build mozhi.wasm (wasm32-unknown-unknown),
+#              assemble dist/ (glue, esbuild minify, d.ts, worker, css),
+#              SHA256SUMS, Node smoke test against the real binary.
+#   publish  — commit dist/ to mozhi, tag it (vX.Y.Z) so jsDelivr serves
+#              version-pinned URLs, zip the package, publish a GitHub
+#              Release on mz-docs with the archive + assets.
+#   verify   — poll jsDelivr until every pinned URL answers 200.
+#   npm      — publish @crossberry/mozhi-wasm (ONLY when explicitly enabled
+#              and NPM_TOKEN is configured; the package is not on npm yet).
+#
+# Secrets:
+#   MOZHI_SOURCE_TOKEN (or MOZHI_READ_TOKEN / MOZHI_DOCS_TOKEN fallback)
+#       PAT with contents:write on crossberry-in/mozhi — needed to push the
+#       dist commit and release tag. Only required when publish=true.
+#   NPM_TOKEN
+#       npm automation token for the @crossberry scope. Only needed when
+#       npm_publish=true.
+# ==============================================================================
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release tag (v-prefixed semver), e.g. v3.18.2'
+        required: true
+        default: 'v3.18.2'
+      mozhi_ref:
+        description: 'mozhi repo ref to build from (branch, tag or commit)'
+        required: false
+        default: 'main'
+      publish:
+        description: 'Commit dist/ + tag mozhi, publish release on mz-docs'
+        type: boolean
+        required: false
+        default: true
+      npm_publish:
+        description: 'Also publish @crossberry/mozhi-wasm to npm (needs NPM_TOKEN)'
+        type: boolean
+        required: false
+        default: false
+
+env:
+  SRC_REPO: crossberry-in/mozhi
+  DOC_REPO: crossberry-in/mz-docs
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mozhi-wasm-release
+  cancel-in-progress: false
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Build the SDK and smoke-test the real WASM binary.
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build mozhi-wasm ${{ inputs.version }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate version input
+        run: |
+          if ! [[ "${{ inputs.version }}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::version must be v-prefixed semver (e.g. v3.18.2), got '${{ inputs.version }}'"
+            exit 1
+          fi
+
+      - name: Checkout this repo (workflow, docs)
+        uses: actions/checkout@v4
+
+      - name: Checkout mozhi source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SRC_REPO }}
+          ref: ${{ inputs.mozhi_ref }}
+          path: mozhi
+          token: ${{ secrets.MOZHI_SOURCE_TOKEN || secrets.MOZHI_READ_TOKEN || secrets.MOZHI_DOCS_TOKEN || github.token }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Rust with wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Build WASM + JS SDK
+        working-directory: mozhi/wasm
+        run: |
+          MOZHI_WASM_VERSION="${{ inputs.version }}" bash ./build.sh
+
+      - name: Smoke test (real binary)
+        working-directory: mozhi/wasm
+        run: node test/smoke.mjs --src dist
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p staging
+          cp -r mozhi/wasm/dist staging/dist
+          cp -r mozhi/wasm/sdk staging/sdk
+          cp -r mozhi/wasm/examples staging/examples
+          cp mozhi/wasm/package.json staging/
+          cp mozhi/wasm/README.md staging/
+          cp mozhi/wasm/LICENSE staging/
+          cp mozhi/wasm/SHA256SUMS staging/
+          echo "=== dist ==="; ls -la staging/dist
+          echo "=== SHA256SUMS ==="; cat mozhi/wasm/SHA256SUMS
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mozhi-wasm-${{ inputs.version }}
+          path: staging/
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
+  # Publish: mozhi dist commit + tag, GitHub Release on mz-docs.
+  # ---------------------------------------------------------------------------
+  publish:
+    name: Publish release
+    if: ${{ inputs.publish }}
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve cross-repo write credential
+        id: creds
+        run: |
+          if [ -n "${MOZHI_SOURCE_TOKEN:-}" ]; then
+            echo "token=$MOZHI_SOURCE_TOKEN" >> "$GITHUB_OUTPUT"
+          elif [ -n "${MOZHI_READ_TOKEN:-}" ]; then
+            echo "token=$MOZHI_READ_TOKEN" >> "$GITHUB_OUTPUT"
+          elif [ -n "${MOZHI_DOCS_TOKEN:-}" ]; then
+            echo "token=$MOZHI_DOCS_TOKEN" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::publish=true requires MOZHI_SOURCE_TOKEN (or MOZHI_READ_TOKEN/MOZHI_DOCS_TOKEN) with contents:write on crossberry-in/mozhi. Configure it under Settings → Secrets → Actions."
+            exit 1
+          fi
+        env:
+          MOZHI_SOURCE_TOKEN: ${{ secrets.MOZHI_SOURCE_TOKEN }}
+          MOZHI_READ_TOKEN: ${{ secrets.MOZHI_READ_TOKEN }}
+          MOZHI_DOCS_TOKEN: ${{ secrets.MOZHI_DOCS_TOKEN }}
+
+      - name: Checkout mozhi (for the dist commit)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SRC_REPO }}
+          ref: main
+          path: mozhi
+          token: ${{ steps.creds.outputs.token }}
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: mozhi-wasm-${{ inputs.version }}
+          path: staging
+
+      - name: Check tag availability
+        run: |
+          TAG="${{ inputs.version }}"
+          if git -C mozhi ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::tag ${TAG} already exists on ${SRC_REPO} — pick the next version."
+            exit 1
+          fi
+          echo "tag ${TAG} is free"
+
+      - name: Commit dist/ to mozhi
+        working-directory: mozhi
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p wasm/dist
+          # This step runs inside mozhi/ — the artifact landed in ../staging.
+          cp -r ../staging/dist/* wasm/dist/
+          cp ../staging/SHA256SUMS wasm/SHA256SUMS
+          # dist/ + SHA256SUMS are gitignored on main (release-time content) — force-add.
+          git add -f wasm/dist wasm/SHA256SUMS
+          if git diff --cached --quiet; then
+            echo "dist unchanged — skipping commit"
+          else
+            git commit -m "release: mozhi-wasm ${{ inputs.version }} dist (built by mz-docs release.yml)"
+            git push origin main
+          fi
+
+      - name: Tag the release in mozhi
+        working-directory: mozhi
+        run: |
+          TAG="${{ inputs.version }}"
+          git tag -a "${TAG}" -m "Mozhi WebAssembly SDK ${TAG}"
+          git push origin "${TAG}"
+
+      - name: Package mozhi-wasm archive
+        run: |
+          cd staging
+          zip -qr "mozhi-wasm-${{ inputs.version }}.zip" dist sdk examples package.json README.md LICENSE SHA256SUMS
+          ls -la
+
+      - name: Create GitHub Release on mz-docs
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: wasm-${{ inputs.version }}
+          name: "Mozhi WebAssembly SDK ${{ inputs.version }}"
+          body: |
+            # Mozhi WebAssembly SDK ${{ inputs.version }}
+
+            Run Mozhi in a browser with nothing but a CDN URL and JavaScript —
+            no Node.js, no npm install, no bundler, no backend.
+
+            ## CDN (jsDelivr, version-pinned)
+
+            ```html
+            <script src="https://cdn.jsdelivr.net/gh/crossberry-in/mozhi@${{ inputs.version }}/wasm/dist/mozhi.min.js"></script>
+            <script>
+                Mozhi.create({
+                    wasmURL: "https://cdn.jsdelivr.net/gh/crossberry-in/mozhi@${{ inputs.version }}/wasm/dist/mozhi.wasm"
+                }).then(async (mz) => {
+                    const result = await mz.run('print("Hello Mozhi!")');
+                    console.log(result.stdout);
+                });
+            </script>
+            ```
+
+            ```js
+            import { Mozhi } from
+                "https://cdn.jsdelivr.net/gh/crossberry-in/mozhi@${{ inputs.version }}/wasm/dist/mozhi.mjs";
+
+            const mz = await Mozhi.create();
+            const result = await mz.run(`print("Hello from Mozhi WASM!")`);
+            console.log(result.stdout);
+            ```
+
+            ## Contents
+
+            - `mozhi-wasm-${{ inputs.version }}.zip` — complete package
+              (dist/, sdk/, examples/, package.json, README.md, LICENSE,
+              SHA256SUMS)
+            - `SHA256SUMS` — SHA-256 of every dist + sdk file
+            - individual `dist/` files for direct download
+
+            ## API
+
+            `Mozhi.create({wasmURL, worker, integrity})` →
+            `{run, runFile, loadPackage, reset, dispose}` — see
+            `wasm/README.md` in the archive and the `sdk/` README for the
+            SDK layer (`createFromCDN`, `verifyIntegrity`).
+
+            ## Verification
+
+            - JS smoke test executed against this exact `mozhi.wasm` in CI
+            - jsDelivr URL check runs right after publication (see workflow
+              run summary)
+            - self-hosting: unpack the zip on any static host; serve `.wasm`
+              as `application/wasm` with CORS enabled
+
+            Built from ${{ env.SRC_REPO }}@${{ inputs.mozhi_ref }}.
+          files: |
+            staging/mozhi-wasm-${{ inputs.version }}.zip
+            staging/SHA256SUMS
+            staging/dist/mozhi.wasm
+            staging/dist/mozhi.min.js
+            staging/dist/mozhi.min.mjs
+            staging/dist/mozhi.d.ts
+            staging/dist/mozhi.worker.js
+          fail_on_unmatched_files: true
+
+  # ---------------------------------------------------------------------------
+  # Verify CDN URLs after publication (spec: "Verify CDN URLs after publication").
+  # ---------------------------------------------------------------------------
+  verify:
+    name: Verify CDN URLs
+    if: ${{ inputs.publish }}
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Poll jsDelivr until every pinned URL is live
+        run: |
+          TAG="${{ inputs.version }}"
+          FILES=(
+            wasm/dist/mozhi.wasm
+            wasm/dist/mozhi.js
+            wasm/dist/mozhi.min.js
+            wasm/dist/mozhi.mjs
+            wasm/dist/mozhi.min.mjs
+            wasm/dist/mozhi.d.ts
+            wasm/dist/mozhi.worker.js
+            wasm/sdk/mozhi-sdk.js
+            wasm/sdk/mozhi-sdk.mjs
+            wasm/sdk/mozhi-sdk.d.ts
+          )
+          {
+            echo "## jsDelivr URL verification (${TAG})"
+            echo
+            echo "| File | URL | Status |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for attempt in $(seq 1 15); do
+            pending=0
+            summary_rows=""
+            for f in "${FILES[@]}"; do
+              url="https://cdn.jsdelivr.net/gh/${SRC_REPO}@${TAG}/${f}"
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo 000)
+              summary_rows="${summary_rows}| \`${f}\` | ${url} | ${code} |"$'\n'
+              if [ "$code" != "200" ]; then
+                pending=1
+              fi
+            done
+            if [ "$pending" = "0" ]; then
+              echo "$summary_rows" >> "$GITHUB_STEP_SUMMARY"
+              echo
+              echo "All ${#FILES[@]} CDN URLs verified (attempt ${attempt})." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "attempt ${attempt}/15: some URLs not warm yet — retrying in 60s"
+            sleep 60
+          done
+
+          echo "$summary_rows" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::jsDelivr did not serve every URL within 15 minutes. Check https://data.jsdelivr.com/v1/packages/gh/${SRC_REPO}@${TAG} manually."
+          exit 1
+
+  # ---------------------------------------------------------------------------
+  # Optional npm publication. Skipped unless explicitly requested AND the
+  # NPM_TOKEN secret exists. @crossberry/mozhi-wasm is not yet on npm.
+  # ---------------------------------------------------------------------------
+  npm:
+    name: Publish to npm
+    if: ${{ inputs.npm_publish }}
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check npm credential
+        run: |
+          if [ -z "${NPM_TOKEN:-}" ]; then
+            echo "::error::npm_publish=true requires the NPM_TOKEN secret (automation token for the @crossberry scope)."
+            exit 1
+          fi
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: mozhi-wasm-${{ inputs.version }}
+          path: pkg
+
+      - name: Set up Node.js for npm
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Publish @crossberry/mozhi-wasm
+        working-directory: pkg
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          PKG=$(node -p "require('./package.json').name")
+          echo "publishing ${PKG}@${VERSION}"
+          npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Verify unpkg availability
+        run: |
+          sleep 30
+          code=$(curl -s -o /dev/null -w '%{http_code}' "https://unpkg.com/@crossberry/mozhi-wasm@${{ inputs.version }}/dist/mozhi.min.mjs")
+          echo "unpkg status: ${code}"
+          if [ "$code" != "200" ]; then
+            echo "::warning::unpkg did not return 200 for the new package yet (it can take a few minutes after first publish)."
+          fi
