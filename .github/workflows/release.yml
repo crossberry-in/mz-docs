@@ -379,6 +379,8 @@ jobs:
 
       - name: Sync package tree (repo-specific docs and sources are NOT overwritten)
         working-directory: mozhi-wasm
+        env:
+          TAG: ${{ inputs.version }}
         run: |
           # Release-built content comes from the build artifact: dist/, sdk/,
           # examples/, package.json, LICENSE, SHA256SUMS.
@@ -387,6 +389,9 @@ jobs:
           rm -rf dist sdk examples
           cp -r ../staging/dist ../staging/sdk ../staging/examples .
           cp ../staging/package.json ../staging/LICENSE ../staging/SHA256SUMS .
+          # Keep the CDN-verification npm script pinned to the tag being
+          # released, so `npm run test:cdn` is never stale out of the box.
+          sed -i "s|--version v[0-9][0-9.]*|--version ${TAG}|" package.json
           # Rewrite pinned CDN URLs to THIS repo's root layout (any tag), and
           # point package.json at the distribution repo.
           find dist sdk examples glue -type f \( -name '*.js' -o -name '*.mjs' -o -name '*.ts' -o -name '*.html' -o -name '*.css' -o -name '*.md' \) -print0 |
