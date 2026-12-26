@@ -230,3 +230,35 @@ Explicit non-claims retained: mzlib.vercel.app/install.sh is not functional;
 no v3.20.0 platform binaries exist yet; array/allocation/recursion native
 benchmarks are unsupported, not slow; the interpreter profile and the
 experimental MIR toolchain are different binaries with different surfaces.
+
+
+## 8. Binary release addendum (2026-12-26, binaries agent)
+
+Post-release verification of the v3.20.0 binary program (commit
+bd5f33c in crossberry-in/mozhi, run 52013726921, publish re-run
+attempt 2 after the stale MOZHI_DOCS_TOKEN environment secret was
+replaced and the fallback repo-level secret took over):
+
+- mz-docs release `v3.20.0`: 23 assets — 8 interpreter binaries
+  (linux-x86_64/arm64, alpine-x86_64/arm64 static musl, macos-x86_64/arm64,
+  android-arm64/x86_64), 5 TUI builds, `checksums-sha256.txt`,
+  `build-metadata.json`, 8 per-target test reports.
+- Downloaded and re-verified locally: SHA-256 matches the published
+  manifest for every sampled asset; linux-x86_64 and alpine-x86_64
+  report `Mozhi 3.20.0`, run hello-world and `tests/math.test.mz`;
+  android-arm64 is a Bionic API 24 PIE (`/system/bin/linker64`).
+- Per-target honest verification levels: linux + alpine runtime-verified
+  on native runners (version/help/hello/math/json/map/closure, MZX
+  build-and-run, pkg pipeline, native-backend differential vs an
+  independent oracle); macOS and Android build-verified (GitHub offers
+  this repository no macOS jobs and neither KVM nor a cross-arch Android
+  emulator — three dispatches proved it), recorded per asset in
+  `test-report-*.json` with `runtime_verified: false`.
+- Installer: Termux detection maps Bionic devices to the android assets;
+  the failed-smoke-test path restores the previous installation; latest
+  resolution gained a zero-API redirect fast path after the unauthenticated
+  rate limit was observed live skipping the newest release. Verified
+  sequence: install v3.18.0 -> upgrade to v3.20.0 -> rollback to v3.18.0
+  -> uninstall, all against the published releases.
+- Windows remains unpublished (POSIX pthread + sys/wait.h port pending);
+  FreeBSD and Linux RISC-V64 remain unsupported (no verified runtime).

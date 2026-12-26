@@ -23,7 +23,7 @@ A single version number does not span all channels. The source release, the bina
 
 The newest documented source release is **v3.20.0** — "native backend optimizer evolution" (published 26 December 2026). It contains the optimizer work described in the [compiler guide](/docs/compiler/) and the verified results in the [benchmarks guide](/docs/benchmarks/); its published report is [`mozhi-3.20-release-report.pdf`](https://github.com/crossberry-in/mozhi/releases/tag/v3.20.0).
 
-v3.20.0 is a **source + report release**: its release assets are the PDF report, not platform binaries. The newest release that carries platform binaries is **v3.18.0**. The installer resolves the newest release that contains your machine's exact asset, so today it installs the v3.18.0 binaries; when a later binary release is published, the installer picks it up automatically without any documentation change. Run `mz --version` after installing to see what you actually have — the binary version and the release tag are tracked independently.
+v3.20.0 carries **platform binaries** for Linux x86_64/ARM64 (glibc), Alpine x86_64/ARM64 (static musl), macOS Intel/Apple Silicon and Android ARM64/x86_64 (Bionic) — see the [platform matrix](/docs/installation/) for the per-platform verification level. The source release on `crossberry-in/mozhi` additionally publishes the PDF report. The installer resolves the newest release that contains your machine's exact asset. Run `mz --version` after installing to see what you actually have — the binary version and the release tag are tracked independently.
 
 ## How the installer resolves a release
 
@@ -40,8 +40,8 @@ Manual installation follows the same rules as the installer:
 
 ```sh
 # download the binary and the checksum manifest for the same release
-curl -fsSLO https://github.com/crossberry-in/mz-docs/releases/download/v3.18.0/mozhi-interpreter-linux-x86_64
-curl -fsSLO https://github.com/crossberry-in/mz-docs/releases/download/v3.18.0/checksums-sha256.txt
+curl -fsSLO https://github.com/crossberry-in/mz-docs/releases/download/v3.20.0/mozhi-interpreter-linux-x86_64
+curl -fsSLO https://github.com/crossberry-in/mz-docs/releases/download/v3.20.0/checksums-sha256.txt
 
 # the digest of your download must match the manifest line for that exact asset
 sha256sum mozhi-interpreter-linux-x86_64
