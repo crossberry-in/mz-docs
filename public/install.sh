@@ -436,6 +436,23 @@ resolve_latest_tag() {
     return 1
   }
 
+  # Fast path: GitHub's redirect resolves the newest release with zero API
+  # calls, so shared IPs and CI runners never hit the unauthenticated rate
+  # limit. If the newest release lacks this platform's asset, the redirect
+  # 404s and the API scan below takes over (it skips releases that do not
+  # carry the exact asset).
+  _loc=$(curl -fsSI -o /dev/null -w '%{redirect_url}' \
+    "https://github.com/${REPO}/releases/latest/download/${PRIMARY_ASSET}" 2>/dev/null) || _loc=""
+  printf '%s\n' "$_loc" | grep -Eq '/releases/download/v[0-9]+\.[0-9]+\.[0-9]+/' || _loc=""
+  if [ -n "$_loc" ]; then
+    _tag=${_loc#*releases/download/}
+    _tag=${_tag%%/*}
+    if is_native_tag "$_tag"; then
+      printf '%s\n' "$_tag"
+      return 0
+    fi
+  fi
+
   _page=1
   while [ "$_page" -le 20 ]; do
     _list=$(curl -fsSL \
