@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -11,7 +12,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "public" / "api"
-SOURCES = ("crossberry-in/mozhi-doc",)
+# The documentation repository (renamed from crossberry-in/mozhi-doc).
+SOURCES = ("crossberry-in/mz-docs",)
 LIMIT = 15
 
 
@@ -22,6 +24,12 @@ def get_commits(repository: str) -> list[dict]:
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "Mozhi-Docs-Activity",
     }
+    # Authenticate when a token is provided (the deploy workflow injects
+    # MOZHI_READ_TOKEN): unauthenticated /commits calls rate-limit quickly
+    # on shared runners, which failed the whole build.
+    token = os.environ.get("MOZHI_READ_TOKEN", "").strip()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=20) as response:
         payload = json.load(response)

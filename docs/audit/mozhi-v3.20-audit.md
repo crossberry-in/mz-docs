@@ -179,6 +179,15 @@ Gaps and defects found:
 - `README.md` says "latest documented Mozhi release is **3.17.0**" — Outdated.
 - Workflow note: `deploy-pages.yml` regenerates `public/api/*.json` with the
   `MOZHI_READ_TOKEN` secret at build time; the token is not stored in the repo.
+- **Pre-existing CI failure (root-caused during this audit, fixed here)**:
+  the "Generate health and commit activity JSON" step of `deploy-pages.yml`
+  had failed on every run since 2026-12-25. Two verified causes:
+  (1) `scripts/update-activity.py` pointed at `crossberry-in/mozhi-doc`,
+  which has been **renamed** to `crossberry-in/mz-docs` (GitHub 301 verified);
+  (2) the script never sent the `MOZHI_READ_TOKEN` the workflow already
+  injects, so the unauthenticated `/commits` call rate-limited (HTTP 403 on
+  shared runners). With the current repo name plus the token header the script
+  succeeds (verified locally against the live API).
 - `https://mzlib.vercel.app/install.sh` returns **HTTP 404** (verified live).
   The installation entry points that actually work are the jsDelivr CDN URL
   and the workers.dev URL. Documentation must not advertise the mz lib

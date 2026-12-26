@@ -1,12 +1,146 @@
 {
   "ok": true,
-  "generated_at": null,
+  "generated_at": "2026-12-26T14:46:28.894117+00:00",
   "repositories": [
-    "crossberry-in/mozhi-doc"
+    "crossberry-in/mz-docs"
   ],
-  "items": [],
-  "partial": true,
-  "warnings": [
-    "பின்னணி புதுப்பிப்பு இன்னும் இயக்கப்படவில்லை."
-  ]
+  "items": [
+    {
+      "sha": "68110b91b7c34254cdeecca5cdc0b61bb421555d",
+      "short_sha": "68110b9",
+      "message": "docs: update Mozhi v3.20.0 documentation and development roadmap",
+      "author": "Z User",
+      "committed_at": "2026-12-26T14:43:16Z",
+      "url": "https://github.com/crossberry-in/mz-docs/commit/68110b91b7c34254cdeecca5cdc0b61bb421555d",
+      "repository": "crossberry-in/mz-docs"
+    },
+    {
+      "sha": "7b566bafb03be55bf4f59e515cf4257e227ebe6b",
+      "short_sha": "7b566ba",
+      "message": "Fix URL in installation instructions for script",
+      "author": "crossberry-in",
+      "committed_at": "2026-12-25T14:31:12Z",
+      "url": "https://github.com/crossberry-in/mz-docs/commit/7b566bafb03be55bf4f59e515cf4257e227ebe6b",
+      "repository": "crossberry-in/mz-docs"
+    },
+    {
+      "sha": "6b62bf3b574e33ff1cbdd171ef3aeac5b4ef466c",
+      "short_sha": "6b62bf3",
+      "message": "Update installation.md",
+      "author": "crossberry-in",
+      "committed_at": "2026-12-25T14:30:52Z",
+      "url": "https://github.com/crossberry-in/mz-docs/commit/6b62bf3b574e33ff1cbdd171ef3aeac5b4ef466c",
+      "repository": "crossberry-in/mz-docs"
+    },
+    {
+      "sha": "7a320bd599fd0bdaaa3060d5d16cc1ab3f757614",
+      "short_sha": "7a320bd",
+      "message": "Include CDN installation instructions",
+      "author": "crossberry-in",
+      "committed_at": "2026-12-25T14:30:18Z",
+      "url": "https://github.com/crossberry-in/mz-docs/commit/7a320bd599fd0bdaaa3060d5d16cc1ab3f757614",
+      "repository": "crossberry-in/mz-docs"
+    },
+    {
+      "sha": "954d0a52dcb072d421c361e325c322f5b728f3c9",
+      "short_sha": "954d0a5",
+      "message": "docs: assign unique navigation order to content/mz-lib-catalog.md",
+      "author": "crossberry-in",
+      "committed_at": "2026-12-25T10:54:20Z",
+      "url": "https://github.com/crossberry-in/mz-docs/commit/954d0a52dcb072d421c361e325c322f5b728f3c9",
+      "repository": "crossberry-in/mz-docs"
+    },
+    {
+      "sha": "9e37c72d274604b92cfb3819ee0669261c436a42",
+      "short_sha": "9e37c72",
+      "message": "docs: assign unique navigation order to content/platform-overview.md",
+      "author": "crossberry-in",
+      "committed_at": "2026-12-25T10:54:18Z",
+      "url": "https://github.com/crossberry-in/mz-docs/commit/9e37c72d274604b92cfb3819ee0669261c436a42",
+      "repository": "crossberry-in/mz-docs"
+    },
+    {
+      "sha": "14dabb2d5f2f6a0241bbaaa5cfd820a1526d9b43",
+      "short_sha": "14dabb2",
+      "message": "docs: assign unique navigation order to content/mz-lib.md",
+      "author": "crossberry-in",
+      "committed_at": "2026-12-25T10:54:15Z",
+      "url": "https://github.com/crossberry-in/mz-docs/commit/14dabb2d5f2f6a0241bbaaa5cfd820a1526d9b43",
+      "repository": "crossberry-in/mz-docs"
+    },
+    {
+      "sha": "dcde5034cda02b730b965dd733dfa72e31e8b04b",
+      "short_sha": "dcde503",
+      "message": "test: account for expanded documentation pages",
+      "author": "crossberry-in",
+      "committed_at": "2026-12-25T10:53:35Z",
+      "url": "https://github.com/crossberry-in/mz-docs/commit/dcde5034cda02b730b965dd733dfa72e31e8b04b",
+      "repository": "crossberry-in/mz-docs"
+    },
+    {
+      "sha": "c8972d3a4637864f2870ce6bdf76f63787d6abb0",
+      "short_sha": "c8972d3",
+      "message": "docs: correct repository links and source version label",
+      "author": "crossberry-in",
+      "committed_at": "2026-12-25T10:53:33Z",
+      "url": "https://github.com/crossberry-in/mz-docs/commit/c8972d3a4637864f2870ce6bdf76f63787d6abb0",
+      "repository": "crossberry-in/mz-docs"
+    },
+    {
+      "sha": "a88e5d0e0e4da080caf093793574e3f464097f0d",
+      "short_sha": "a88e5d0",
+      "message": "docs: fix catalogue snapshot formatting",
+      "author": "crossberry-in",
+      "committed_at": "2026-12-25T10:53:30Z",
+      "url": "https://github.com/crossberry-in/mz-docs/commit/a88e5d0e0e4da080caf093793574e3f464097f0d",
+      "repository": "crossberry-in/mz-docs"
+    },
+    {
+      "sha": "98b634995a4dd72d17250def57a661ad5d8a33be",
+      "short_sha": "98b6349",
+      "message": "docs: normalize platform overview metadata",
+      "author": "crossberry-in",
+      "committed_at": "2026-12-25T10:53:26Z",
+      "url": "https://github.com/crossberry-in/mz-docs/commit/98b634995a4dd72d17250def57a661ad5d8a33be",
+      "repository": "crossberry-in/mz-docs"
+    },
+    {
+      "sha": "2706041ed6afdc3f576e27ad4637ba37434c6287",
+      "short_sha": "2706041",
+      "message": "docs: clarify current installer and version-channel boundaries",
+      "author": "crossberry-in",
+      "committed_at": "2026-12-25T10:53:06Z",
+      "url": "https://github.com/crossberry-in/mz-docs/commit/2706041ed6afdc3f576e27ad4637ba37434c6287",
+      "repository": "crossberry-in/mz-docs"
+    },
+    {
+      "sha": "a5739f9da187791da2177d4edcfe28a5b1c51b45",
+      "short_sha": "a5739f9",
+      "message": "docs: refresh introduction and link full platform overview",
+      "author": "crossberry-in",
+      "committed_at": "2026-12-25T10:53:04Z",
+      "url": "https://github.com/crossberry-in/mz-docs/commit/a5739f9da187791da2177d4edcfe28a5b1c51b45",
+      "repository": "crossberry-in/mz-docs"
+    },
+    {
+      "sha": "99fae2587fffb2893a720158a6f5da470b2b2437",
+      "short_sha": "99fae25",
+      "message": "docs: update WASM SDK guide to current 3.19.x API and distribution",
+      "author": "crossberry-in",
+      "committed_at": "2026-12-25T10:53:01Z",
+      "url": "https://github.com/crossberry-in/mz-docs/commit/99fae2587fffb2893a720158a6f5da470b2b2437",
+      "repository": "crossberry-in/mz-docs"
+    },
+    {
+      "sha": "fe51e64314c41cd4e460dccab4cd9956c50d13bb",
+      "short_sha": "fe51e64",
+      "message": "docs: align mz lib guide with current application APIs",
+      "author": "crossberry-in",
+      "committed_at": "2026-12-25T10:52:59Z",
+      "url": "https://github.com/crossberry-in/mz-docs/commit/fe51e64314c41cd4e460dccab4cd9956c50d13bb",
+      "repository": "crossberry-in/mz-docs"
+    }
+  ],
+  "partial": false,
+  "warnings": []
 }

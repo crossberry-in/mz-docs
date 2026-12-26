@@ -29,6 +29,7 @@ The site itself does not carry release tags; entries are dated.
 - `public/install.sh` re-synced with the root installer (committed copy had drifted; production was unaffected because the build re-syncs before export, verified live).
 - Installer: `MOZHI_RELEASE_BASE` is honored together with an explicit `--version` (previously documented but always fatal or ignored); `--uninstall` no longer requires release resolution or network; a failed upgrade restores the previous installation.
 - Tests: installer e2e assertions aligned with the real installer messages; new tests for the release-base fail-closed path and the upgrade restore.
+- CI: the "Generate health and commit activity JSON" step of `deploy-pages.yml` (failing on every run since 2026-12-25) — root causes fixed: the activity script tracked the renamed repository (`crossberry-in/mozhi-doc` → `crossberry-in/mz-docs`, verified via GitHub 301) and now sends the `MOZHI_READ_TOKEN` header the workflow already injects (unauthenticated calls rate-limited with HTTP 403). Verified locally against the live API.
 
 ### Known limitations
 

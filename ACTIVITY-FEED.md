@@ -6,18 +6,32 @@ Render service, or browser-side GitHub token is used.
 
 ## Data source
 
-- `crossberry-in/mozhi-doc` — public documentation commits.
+- `crossberry-in/mz-docs` — public documentation commits (the repository was
+  renamed from `crossberry-in/mozhi-doc`; the script follows the current name).
+
+The workflow provides `MOZHI_READ_TOKEN` from repository settings as a secret;
+the script sends it as the API authentication header. Unauthenticated
+`/commits` calls rate-limit quickly on shared runners, which used to fail the
+whole build — the token makes the call reliable.
 
 The Pages workflow refreshes the feed on every documentation deployment and every
 five minutes. The static JSON endpoints are:
 
-- `/mozhi-doc/api/activity.json`
-- `/mozhi-doc/api/health.json`
+- `/mozhi-doc/api/activity.json` and `/mozhi-doc/api/health.json` on the
+  GitHub Pages deployment (`basePath: /mozhi-doc`)
+- `/api/activity.json` and `/api/health.json` on the Cloudflare Workers
+  deployment (no base path)
 
 ## Local generation
 
 From the repository root:
 
 ```sh
-python3 scripts/update-activity.py
+python3 scripts/update-activity.py                      # unauthenticated (rate-limited)
+MOZHI_READ_TOKEN=... python3 scripts/update-activity.py # authenticated
 ```
+
+The script writes `public/api/activity.json` and `public/api/health.json` and
+exits non-zero only when it could not retrieve any activity at all; partial
+results are flagged with `partial: true` and a `warnings` list instead of
+failing the build.
