@@ -192,6 +192,12 @@ Gaps and defects found:
   The installation entry points that actually work are the jsDelivr CDN URL
   and the workers.dev URL. Documentation must not advertise the mz lib
   installer URL as functional.
+- CDN cache note (verified post-deployment): the canonical
+  `mozhi-doc.mozhicb.workers.dev/install.sh` serves the updated installer
+  immediately; the jsDelivr `@main` URL is edge-cached
+  (`s-maxage=43200`, up to 12 h) and converges after its cache window — the
+  purge endpoint was called, but edge propagation is not instant. Both URLs
+  are documented, and the workers.dev one is canonical.
 
 ## 7. Disposition (what this evolution does)
 
