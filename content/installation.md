@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Choose the right Mozhi distribution and install the matching toolchain.
+description: Install, upgrade, verify and uninstall the matching Mozhi toolchain.
 section: Getting started
 icon: download
 order: 2
@@ -37,22 +37,50 @@ Pass options after `sh -s --`:
 
 | Flag | Effect |
 |---|---|
-| `--version vX.Y.Z` | Pin a specific release where the installer supports it. |
+| `--version vX.Y.Z` | Pin a specific native release (`vX.Y.Z` tags only; `wasm-v*` and other tags are rejected). Required together with `MOZHI_RELEASE_BASE`. |
 | `--system` | Install into a system-wide binary directory; requires permission. |
-| `--prefix DIR` | Install under a custom prefix. |
-| `--with-tui` | Also install the companion TUI binary when available. |
+| `--prefix DIR` | Install under a custom prefix (`DIR/bin`). |
+| `--with-tui` | Also install the companion TUI binary when available (checksum-verified separately; a missing TUI asset is a warning, not a failure). |
 | `--add-path` | Add the install directory to supported shell profile files. |
 | `--no-mz` | Skip the `mz` shortcut where supported. |
-| `--uninstall` | Remove the installed Mozhi binaries. |
+| `--uninstall` | Remove the installed Mozhi binaries (no network access needed). |
 
 The available flags can change with the installer revision. Check the current script's `--help` output before using an option.
 
-## Verify the installation
+## What the installer verifies
+
+- **Platform detection** — Linux, macOS and Windows (MSYS/MINGW) hosts; `x86_64` and `arm64` CPUs; glibc vs musl detection via `/etc/os-release` and `ldd`. An unsupported combination stops with an explicit error instead of installing a wrong binary.
+- **Release resolution** — newest published, non-draft, non-prerelease `vX.Y.Z` release in the distribution repository that contains *your platform's exact asset*. Report-only releases are skipped by design; see [releases](/docs/releases/) for the channel map.
+- **Checksum verification** — `checksums-sha256.txt` must exist and must list the downloaded asset; the SHA-256 digest must match before anything is installed. A missing manifest or a mismatch aborts the install with no side effects.
+- **Install directory** — `~/.local/bin` by default, `--prefix DIR` → `DIR/bin`, `MOZHI_INSTALL_DIR` or `--system` → `/usr/local/bin`. An existing unrelated `mz` command is never overwritten.
+- **Smoke test** — the installed binary must pass `mz --version`. The previous installation is preserved until this test passes; a failed upgrade restores the earlier binary.
+
+## Upgrade
+
+Re-run the same one-line command. The installer downloads the newest release your platform qualifies for, verifies its checksums, and replaces the previous binary only after the smoke test passes — so an interrupted or failed upgrade leaves the working installation in place. To move deliberately, pin the target first:
+
+```sh
+curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh -s -- --version v3.18.0
+```
+
+## Uninstall
+
+```sh
+curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh -s -- --uninstall
+```
+
+This removes `mozhi`, `mozhi-tui` and an installer-created `mz` shortcut from the install directory and works offline. A `mz` binary that the installer did not create is left untouched and reported.
+
+## Version checking
 
 ```sh
 mz --version
 mz help
 ```
+
+The reported version is the binary's own version, which is tracked independently of the release tags — a v3.20.0 source release does not imply that installer-delivered binaries carry that number. See the [release channels](/docs/releases/#release-channels) page for the verified current state.
+
+## Verify the installation
 
 Create `hello.mz`:
 
@@ -66,19 +94,39 @@ Then run it with a command supported by the installed profile:
 mz hello.mz
 ```
 
-If the shell cannot find the command, check that the install directory is on `PATH`. If execution fails, confirm that the binary matches the device architecture and libc.
-
-## Version and distribution channels
-
-The Mozhi source changelog, WASM package, native CLI releases and installer can advance independently. The source changelog records 3.19.1 for a WASM SDK packaging fix; the WASM package manifest currently declares 3.19.2. Neither number should be assumed to be the version of every native CLI asset.
-
-Check the [official Mozhi releases](https://github.com/crossberry-in/mozhi/releases), the [documentation/release automation repository](https://github.com/crossberry-in/mz-docs), and the version reported by the installed binary. The [command reference](/docs/mz-commands/) and [platform overview](/docs/platform-overview/) explain why engine and release boundaries matter.
+If the shell cannot find the command, check that the install directory is on `PATH` (the installer tells you when it is not; `--add-path` updates supported profile files). If execution fails, confirm that the binary matches the device architecture and libc.
 
 ## Manual installation
 
 Download the asset matching your operating system, architecture and libc from the official release page. Verify the checksum published for that exact release before executing it. Install it into a directory on your `PATH`, then run `mz --version`.
 
 Do not rename an incompatible binary or assume a Linux x86_64 asset works on ARM64 or Android.
+
+## Failure recovery
+
+The installer is fail-closed by design — knowing where it stops tells you what to do:
+
+| Symptom | Meaning | Recovery |
+| --- | --- | --- |
+| `Unsupported CPU architecture` / `Unsupported operating system` | No verified asset for this platform. | Use [manual installation](#manual-installation) only with a verified matching asset; do not force an incompatible binary. |
+| `MOZHI_RELEASE_BASE requires --version` | The mirror override was set without an explicit pin. | Pass `--version vX.Y.Z` alongside `MOZHI_RELEASE_BASE`. |
+| `checksums-sha256.txt is missing; refusing to install` | The release has no checksum manifest. | Nothing was installed. Choose a release that publishes checksums; never bypass the check. |
+| `SHA-256 mismatch; refusing to install` | Download corruption or a tampered asset. | Nothing was installed. Re-download; compare against the release's own manifest. |
+| `Installed binary failed its version test` | The new binary did not pass its smoke test. | The previous `mozhi` was restored automatically; report the release and stay on it. |
+| `mz already exists; leaving it untouched` | A non-installer `mz` is on the install path. | Move it aside yourself if you want the shortcut; the installer never overwrites foreign commands. |
+
+## Troubleshooting
+
+- **`mz: command not found` after install** — add the install directory to `PATH` (`export PATH="$HOME/.local/bin:$PATH"`) or re-run with `--add-path`, then `hash -r`.
+- **Version looks older than the latest release** — expected when the newest release carries no binary for your platform (for example a report-only release); the installer skipped it. See [releases](/docs/releases/).
+- **Musl (Alpine) hosts** — the installer picks the static alpine asset automatically when it detects musl; no manual workaround is needed.
+- **Nothing was installed after an error** — that is the fail-closed path working. Fix the cause (network, pinned version, checksums) and re-run; the script never leaves a half-installed state.
+
+## Version and distribution channels
+
+The Mozhi source changelog, WASM package, native CLI releases and installer can advance independently. The newest documented source release is **3.20.0** (native backend optimizer evolution, with the published [`mozhi-3.20-release-report.pdf`](https://github.com/crossberry-in/mozhi/releases/tag/v3.20.0)); the newest release carrying installer-delivered platform binaries is **v3.18.0**. Neither number should be assumed to be the version of every asset.
+
+Check the [official Mozhi releases](https://github.com/crossberry-in/mozhi/releases), the [documentation/release automation repository](https://github.com/crossberry-in/mz-docs), and the version reported by the installed binary. The [command reference](/docs/mz-commands/), [releases](/docs/releases/) and [platform overview](/docs/platform-overview/) explain why engine and release boundaries matter.
 
 ## Next steps
 

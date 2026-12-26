@@ -7,7 +7,7 @@ import { families } from '../lib/error-codes.mjs';
 
 test('documentation metadata is complete and consistently ordered', () => {
   const docs = getDocs();
-  assert.equal(docs.length, 23);
+  assert.equal(docs.length, 29);
   assert.equal(docs[0].slug, 'introduction');
   assert.equal(docs[0].href, '/');
   assert.equal(new Set(docs.map(d => d.slug)).size, docs.length);
@@ -53,9 +53,16 @@ test('all internal documentation links resolve', () => {
   for (const f of families) hrefs.add(`/errors/${f.code}/`);
   // figure assets are real static files under public/images
   for (const f of fs.readdirSync('public/images')) hrefs.add(`/images/${f}`);
+  // fragments must point at a real ## heading of the target page
+  const headingIds = new Map(docs.map(d => [d.href, new Set(d.headings.map(h => h.id))]));
   for (const doc of docs) {
     for (const [, href] of doc.content.matchAll(/\]\((\/[^)]+)\)/g)) {
-      assert.ok(hrefs.has(href), `${doc.slug}: unknown link ${href}`);
+      const [path, frag] = href.split('#', 2);
+      assert.ok(hrefs.has(path), `${doc.slug}: unknown link ${path}`);
+      if (frag !== undefined) {
+        const ids = headingIds.get(path);
+        assert.ok(ids && ids.has(frag), `${doc.slug}: unknown fragment ${href}`);
+      }
     }
   }
 });

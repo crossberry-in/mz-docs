@@ -21,13 +21,13 @@ The repositories are separate products. The documentation site describes the lan
 
 ## Version and engine boundaries
 
-The source changelog records **3.19.1 on 25 December 2026** as a WASM SDK packaging fix, following the 3.19.0 WASM SDK additions. This source changelog version must not be interpreted as proof that every native CLI binary, npm CLI package, WASM binary and website installer has the same version.
+The source changelog records **3.19.1 on 25 December 2026** as a WASM SDK packaging fix, following the 3.19.0 WASM SDK additions; the newest documented source release is **3.20.0** (26 December 2026, native backend optimizer evolution — see the [compiler](/docs/compiler/) and [benchmarks](/docs/benchmarks/) guides). These source changelog versions must not be interpreted as proof that every native CLI binary, npm CLI package, WASM binary and website installer has the same version.
 
 Mozhi has multiple execution profiles:
 
 - **Interpreter/runtime:** the established full-language runtime and its built-in modules, project workflows and web features.
-- **Native compiler/JIT work:** a separate compiler and runtime path with its own supported language subset, target requirements and MZX compatibility.
-- **mozhi-fast VM:** a distinct VM used by the WASM build and other fast-runtime work. Its feature set and host capabilities are not identical to the interpreter.
+- **Native compiler/JIT work:** a separate compiler and runtime path with its own supported language subset, target requirements and MZX compatibility. The 3.20.0 optimizer evolution (O0–O3 levels, register-allocator refinements) belongs to this profile — see the [compiler guide](/docs/compiler/).
+- **mozhi-fast VM:** a distinct VM used by the WASM build and other fast-runtime work. Its feature set and host capabilities are not identical to the interpreter, and it is intentionally untouched by the 3.20.0 backend work.
 - **WASM host:** executes in browser or Node.js with WebAssembly; browser-only restrictions apply to OS features.
 - **MZX consumers:** require compatible container format, module ABI, target platform and runtime support.
 

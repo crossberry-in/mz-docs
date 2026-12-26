@@ -5,7 +5,7 @@ section: Resources
 icon: route
 order: 16
 ---
-The latest documented Mozhi release is **3.16.0**. The native capability details below describe the recorded experimental **3.11.0** baseline; they are not a verified feature inventory for 3.16.0 or a new release announcement. Check the [official releases](/docs/releases/) for changes after that baseline.
+The latest documented Mozhi source release is **3.20.0** — the native backend optimizer evolution (see the [release map](/docs/releases/)). The native capability details below describe the recorded experimental baseline; they are not a full verified feature inventory for 3.20.0, and nothing on this page is a new release announcement. Check the [official releases](/docs/releases/) for changes after the recorded baselines, and the [compiler](/docs/compiler/) and [benchmarks](/docs/benchmarks/) guides for what 3.20.0 actually verified.
 
 ## Release cadence, recorded
 
@@ -19,7 +19,7 @@ The official release notes are the authoritative record; the sections below desc
 
 | Area | Recorded status |
 | --- | --- |
-| Native scalar compiler pipeline | Experimental implementation |
+| Native scalar compiler pipeline | Experimental implementation; v3.20.0 adds the optimizer evolution (O1–O3 passes, register-allocator refinements, exact 64-bit constants) — see the [compiler guide](/docs/compiler/) |
 | Number, Bool, literal String | Limited implementation |
 | Numeric functions | Limited implementation |
 | Stdin source, checking, and build | Implemented |
@@ -64,6 +64,35 @@ Explicit non-claims: no JPEG support, no Windows/macOS graphics support today, a
 ### Error intelligence — in tree, targeting 3.14.0
 
 The unified diagnostics engine is implemented in-tree and covered by tests: one central registry (SRC, TYP, IMP, BLD, RT, MEM, ABI, IO, USG families), per-code knowledge base, error IDs, the smart formatter, JSONL error history, `mz explain`, `mz check`, `mz doctor`, the safe auto-fix framework (`mz fix` previews only; `--apply` writes), and opt-in execution fuel (`RT002`). The per-code reference pages are live under [errors](/docs/errors/). LSP surfacing of unified codes is planned for 3.15.0.
+
+## The 3.20.0 cycle — native backend optimizer evolution (verified, shipped)
+
+3.20.0 is an incremental, measured, correctness-preserving evolution of the Mozhi-written native backend — no rewrite, no format change, no public-API change:
+
+| Workstream | Shipped in 3.20.0 | Evidence |
+| --- | --- | --- |
+| O1 local passes | copy propagation, CSE (version-counter equivalence), dead store elimination with real slot liveness | build-summary counters; differential suite |
+| O2 global passes | global constant propagation (must-analysis, holder-slot tracking), constant-branch threading | same |
+| O3 loop passes | LICM preheader hoisting; conservative counted-loop unrolling (×4 + exact remainder loop) | same |
+| Register allocator | instruction-granular live intervals, use-count-weighted spill selection, LIFO free list | spill counters per workload ([benchmarks](/docs/benchmarks/)) |
+| Exact 64-bit constants | runtime `string()`/`int()` truncation fixed; backend exact rendering; NAT005 refusal for non-exact constants | boundary tests (`2^31`, `2^32`, `2^53`) |
+| Verification | 33-check differential/property/boundary suite, fail-closed MIR verifier, build determinism, ARM64 lane checks | `tests/native_evolution_test.py` |
+
+Measured medians (100M iterations, O3): arithmetic **2.74x**, LCG **2.40x**, calls **1.61x** over the pre-evolution backend, with spills reduced on every supported workload. The bytecode VM (`mozhi-fast`) is intentionally unchanged in this cycle; array/allocation native workloads remain unsupported, and every number carries its committed JSON as the source of truth. The published summary is the [`mozhi-3.20-release-report.pdf`](https://github.com/crossberry-in/mozhi/releases/tag/v3.20.0).
+
+## Future directions — PROPOSED, not implemented
+
+Everything in this section is a proposed development direction. Nothing below is an available feature, and no item becomes real until a published release verifies it (see the acceptance bar below).
+
+| Area | Proposed directions |
+| --- | --- |
+| Compiler evolution | full self-hosting compiler; pure-Mozhi compiler components beyond the backend; advanced optimizer passes; improved register allocation; better instruction selection; additional CPU architectures; incremental and parallel compilation |
+| Runtime evolution | improved memory management; advanced array support; efficient allocation; runtime profiling; improved recursion; better execution performance |
+| Package ecosystem | multi-package repositories; independent `.mzx` artifacts; richer package versioning; private registries; registry APIs; dependency resolution improvements; package security verification; reusable standard libraries |
+| Developer ecosystem | `mz dev` improvements; better compiler diagnostics; language-server integration; debugging support; editor integrations; terminal UI framework; build automation; documentation tooling |
+| Interoperability | FFI targets; HTTP libraries; model import; Parquet support; Thrift support; additional data formats |
+
+These are plans, not available features or promised delivery dates.
 
 ## What comes next
 

@@ -26,15 +26,21 @@ function fakeBinary() {
   return Buffer.from(`#!/bin/sh\nprintf '%s\\n' '${FAKE_VERSION}'\n`);
 }
 
+// A binary that downloads fine and passes checksum verification, but fails its
+// own `--version` smoke test — the shape of a bad upgrade.
+function brokenBinary() {
+  return Buffer.from('#!/bin/sh\nexit 7\n');
+}
+
 function checksumsFile(buffers) {
   const lines = Object.entries(buffers)
     .map(([name, buf]) => `${crypto.createHash('sha256').update(buf).digest('hex')}  ${name}`);
   return Buffer.from(lines.join('\n') + '\n');
 }
 
-function startServer({ tamper }) {
+function startServer({ tamper, broken } = {}) {
   const assetBuf = {};
-  for (const name of ASSETS) assetBuf[name] = fakeBinary();
+  for (const name of ASSETS) assetBuf[name] = broken ? brokenBinary() : fakeBinary();
   // The checksums file models the *published* (honest) manifest: it is built
   // from the untampered assets BEFORE the served bytes are corrupted, so a
   // tampered download must produce a verification failure.
@@ -112,19 +118,24 @@ test('install.sh passes shell syntax check', async () => {
   assert.equal(r.status, 0, r.stderr);
 });
 
-test('auto-detects platform and installs latest release (redirect resolution)', async () => {
+test('auto-detects platform, follows redirects and installs a pinned release', async () => {
   const server = await startServer({});
   const base = `http://127.0.0.1:${server.address().port}/releases/latest/download`;
   try {
-    const { r, installDir, tmp } = await runInstaller([], { MOZHI_RELEASE_BASE: base });
+    // The installer refuses MOZHI_RELEASE_BASE without an explicit pin
+    // ("prevent unverified release selection"); the pin exercises the same
+    // platform detection, redirect resolution and checksum verification path.
+    const { r, installDir, tmp } = await runInstaller(['--version', TAG], { MOZHI_RELEASE_BASE: base });
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stderr, /Checksum verified/);
-    assert.match(r.stderr, /Mozhi is ready/);
+    assert.match(r.stderr, /release base override/);
+    assert.match(r.stderr, /SHA-256 verified/);
+    assert.match(r.stderr, /Mozhi Native installation completed/);
     const bin = path.join(installDir, 'mozhi');
     assert.ok(fs.existsSync(bin));
     assert.ok(fs.statSync(bin).mode & 0o111, 'installed binary must be executable');
     const out = await runBinary(bin);
     assert.equal(out.out, FAKE_VERSION + '\n');
+    assert.ok(!fs.existsSync(path.join(installDir, '.mozhi.upgrade-backup')), 'no backup file may survive a successful install');
     fs.rmSync(tmp, { recursive: true, force: true });
   } finally {
     await stopServer(server);
@@ -145,11 +156,24 @@ test('--version pins the tag and --with-tui installs both binaries', async () =>
   }
 });
 
+test('MOZHI_RELEASE_BASE without --version fails closed', async () => {
+  const server = await startServer({});
+  const base = `http://127.0.0.1:${server.address().port}/releases/download`;
+  try {
+    const { r, tmp } = await runInstaller([], { MOZHI_RELEASE_BASE: base });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /MOZHI_RELEASE_BASE requires --version/);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  } finally {
+    await stopServer(server);
+  }
+});
+
 test('checksum mismatch fails closed', async () => {
   const server = await startServer({ tamper: 'mozhi-interpreter-linux-x86_64' });
   const base = `http://127.0.0.1:${server.address().port}/releases/latest/download`;
   try {
-    const { r, tmp } = await runInstaller([], { MOZHI_RELEASE_BASE: base });
+    const { r, tmp } = await runInstaller(['--version', TAG], { MOZHI_RELEASE_BASE: base });
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /SHA-256 mismatch/);
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -162,7 +186,7 @@ test('--uninstall removes installed binaries', async () => {
   const server = await startServer({});
   const base = `http://127.0.0.1:${server.address().port}/releases/latest/download`;
   try {
-    const { installDir, tmp } = await runInstaller(['--with-tui'], { MOZHI_RELEASE_BASE: base });
+    const { installDir, tmp } = await runInstaller(['--version', TAG, '--with-tui'], { MOZHI_RELEASE_BASE: base });
     const u = await sh([INSTALL_SH, '--uninstall'], { MOZHI_INSTALL_DIR: installDir });
     assert.equal(u.status, 0, u.stderr);
     assert.ok(!fs.existsSync(path.join(installDir, 'mozhi')));
@@ -170,6 +194,44 @@ test('--uninstall removes installed binaries', async () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   } finally {
     await stopServer(server);
+  }
+});
+
+test('failed upgrade restores the previous installation', async () => {
+  const good = await startServer({});
+  const goodBase = `http://127.0.0.1:${good.address().port}/releases/download`;
+  let broken;
+  // both installs share one install directory so the second run is a real upgrade
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mozhi-upgrade-'));
+  const installDir = path.join(tmp, 'bin');
+  fs.mkdirSync(installDir, { recursive: true });
+  const env = () => ({ MOZHI_INSTALL_DIR: installDir });
+  try {
+    const first = await sh([INSTALL_SH, '--version', TAG], {
+      ...env(),
+      MOZHI_RELEASE_BASE: `${goodBase}/${TAG}`,
+    });
+    assert.equal(first.status, 0, first.stderr);
+    const bin = path.join(installDir, 'mozhi');
+    assert.equal((await runBinary(bin)).out, FAKE_VERSION + '\n');
+
+    broken = await startServer({ broken: true });
+    const brokenBase = `http://127.0.0.1:${broken.address().port}/releases/download`;
+    const second = await sh([INSTALL_SH, '--version', TAG], {
+      ...env(),
+      MOZHI_RELEASE_BASE: `${brokenBase}/${TAG}`,
+    });
+    assert.notEqual(second.status, 0, second.stderr);
+    assert.match(second.stderr, /previous .*mozhi restored/);
+
+    // the working installation survived the failed upgrade
+    assert.equal((await runBinary(bin)).out, FAKE_VERSION + '\n');
+    assert.ok(!fs.existsSync(path.join(installDir, '.mozhi.upgrade-backup')),
+      'the backup must be consumed by the restore, not left behind');
+    fs.rmSync(tmp, { recursive: true, force: true });
+  } finally {
+    await stopServer(good);
+    if (broken) await stopServer(broken);
   }
 });
 

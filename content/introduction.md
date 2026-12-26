@@ -44,6 +44,6 @@ You should see `Hello, world!` followed by `42`. The exact command surface depen
 
 Mozhi has multiple execution engines and distribution channels. Interpreter, native compiler/JIT, mozhi-fast VM, MZX consumers and browser WASM do not automatically share identical capabilities or release versions.
 
-The source changelog records version **3.19.1** on 25 December 2026 for a WASM SDK packaging fix; the WASM source package manifest currently declares **3.19.2**. These source-side version values do not prove that every native CLI release has the same version. Use `mz --version`, `mz help`, the selected distribution's release notes and the matching engine guide before relying on a feature.
+The source changelog records version **3.19.1** on 25 December 2026 for a WASM SDK packaging fix; the newest documented source release is **3.20.0** (26 December 2026, native backend optimizer evolution). These source-side version values do not prove that every native CLI release has the same version. Use `mz --version`, `mz help`, the selected distribution's release notes and the matching engine guide before relying on a feature — the [releases guide](/docs/releases/) maps the channels.
 
 See the [Mozhi platform overview](/docs/platform-overview/) for the source map, engine differences, modules, bindings, MZX, WASM and known limitations.

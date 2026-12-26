@@ -38,6 +38,18 @@ The final step wires `native/fast_ops.S` into the evaluator: comparison primitiv
 - Overflow, negative exponents and the historical promotion window keep the documented double semantics; division by zero semantics are preserved rather than delegated to hardware traps.
 - `tests/asm_ops_test.py` runs an assembly-vs-C parity grid over edge values in both backend modes, and CI executes it on both `ubuntu-24.04` and `ubuntu-24.04-arm` before any benchmark job.
 
+## The native backend evolution (3.20.0)
+
+A second, separately-verified measurement track covers the Mozhi-written **native backend** (the compiler described in the [compiler guide](/docs/compiler/)). The v3.20.0 optimizer evolution was measured by the committed harness with fixed seed and verified outputs; at 100,000,000 iterations (medians, O3):
+
+| Workload | Before | After | Speedup | Spills |
+| --- | ---: | ---: | ---: | --- |
+| arithmetic | 769.7 ms | 280.6 ms | **2.74x** | 19 → 13 |
+| lcg | 1644.3 ms | 685.0 ms | **2.40x** | 17 → 12 |
+| calls | 905.3 ms | 562.6 ms | **1.61x** | 27 → 15 |
+
+Array and allocation workloads are **unsupported** on the scalar MIR native profile (no heap model) — they are recorded as unsupported, not timed, and the bytecode VM is intentionally untouched by that release. The full methodology, cross-engine table, timeout cases and reproducibility instructions live in the [benchmarks guide](/docs/benchmarks/); the committed JSON files under `benchmarks/results/` in the source repository are the source of truth for every number, and the published summary is the [v3.20.0 release report](https://github.com/crossberry-in/mozhi/releases/tag/v3.20.0).
+
 ## Keeping the numbers honest
 
 `make test-speed` runs a speed regression suite on every build: it verifies program output, guards the optimized/baseline ratio at no worse than 1.25, and fails if the loop exceeds 300 ms. The second and third rounds added a differential harness (`make test-fastops`) that runs the real assembly over a 61x64 grid plus `2^63` and `INT64_MIN` edge cases, and recorded `-16%` int arithmetic, `-18%` float arithmetic and `-12%` loop time against the -O2 baseline.

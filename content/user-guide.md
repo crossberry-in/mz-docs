@@ -98,6 +98,8 @@ curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh -s -- --version
 curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh -s -- --uninstall
 ```
 
+A failed upgrade never leaves you without a working binary — the installer restores the previous installation if the new one does not pass its smoke test. Which release each channel actually delivers is mapped in the [releases guide](/docs/releases/); what to re-check after an upgrade is in [migration](/docs/migration/).
+
 ## Exit codes
 
 Scripts and CI only need two numbers: `0` means success, `1` means a runtime error, parse error, test failure, unresolved import or bad usage. Everything else — the reason, the position, the suggested fix — is in the diagnostics on stderr.

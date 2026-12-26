@@ -17,6 +17,8 @@ echo("Hello from Mozhi!")
 
 Run it with `mz hello.mz`, or `mozhi hello.mz` if that is your installed command.
 
+![A terminal window running mz hello.mz with the released CLI, printing Hello from Mozhi!](/images/term-hello.svg)
+
 ## Work with numbers
 
 Use `let` to give a value a name:
@@ -49,7 +51,7 @@ Function bodies use braces, not a Python-style colon.
 
 ## Run from stdin
 
-The experimental native 3.11.0 CLI supports source on stdin:
+The experimental native CLI supports source on stdin:
 
 ```bash
 mz - <<'MZ'
@@ -59,7 +61,7 @@ echo(answer)
 MZ
 ```
 
-Source must be valid UTF-8 and fit within the 1 MiB source limit.
+Source must be valid UTF-8 and fit within the 1 MiB source limit. Stdin support and its exact command surface depend on the installed profile — run `mz --help` on your binary and see the [command reference](/docs/mz-commands/) and the [native toolchain guide](/docs/native-toolchain/).
 
 ## Keep exploring
 

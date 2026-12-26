@@ -6,7 +6,7 @@ icon: command
 order: 5
 ---
 
-Mozhi has one public CLI, installed as `mozhi` with the identical short alias `mz` — same binary, same flags, same exit codes. Run `mz --version` to see what you have, and `mz help` for the built-in summary. This page documents the command surface of the released distribution; see [installation](/docs/installation/) to get it.
+Mozhi has one public CLI, installed as `mozhi` with the identical short alias `mz` — same binary, same flags, same exit codes. Run `mz --version` to see what you have, and `mz help` for the built-in summary. This page documents the command surface of the released distribution; the experimental MIR toolchain exposes an additional surface (below); see [installation](/docs/installation/) to get started and the [platform overview](/docs/platform-overview/) for the profile boundaries.
 
 ## Commands
 
@@ -90,6 +90,31 @@ mz pkg build . --format mzx           # package a library as an MZX container
 | `--format mzx\|source` | `mz pkg build` artifact kind |
 
 An `.mzx` artifact is a verified container, not a Linux executable — run it with `mz run`, never `./`.
+
+## Experimental MIR toolchain surface
+
+The experimental native profile (its `mz --version` reports its own toolchain version, independent of release tags — see [releases](/docs/releases/)) verifies this exact command set against v3.20.0 source:
+
+```bash
+# MZX package 2.0 — portable, scalar MIR only
+mz build app.mz --format mzx --mode portable -o app.mzx
+mz inspect app.mzx      # bounded non-executable format/MIR summary
+mz verify app.mzx       # validate the MZX format and MIR, without executing
+mz app.mzx              # execute the package
+
+# host Linux standalone from a package
+mz build app.mzx --format bin --mode native -o app
+./app
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--format mzx` + `--mode portable` | Build a verified MZX package 2.0 container (scalar MIR subset; unsupported constructs are rejected, e.g. string/number mixing fails with `MIR001`) |
+| `--format bin` + `--mode native` | Emit a host Linux executable from a package or source |
+| `--backend=mozhi\|rust\|both` | Drive the Mozhi-written backend (`native/`), the Rust backend, or both — `--mode native` required, `--target=arm64\|x86_64` selects the architecture |
+| `-O0` / `-O1` | Optimization level for `run`/`build`/`check` on this profile (O1 enables local constant/CFG optimization) |
+
+The offline manual ships in the binary: `mz help TOPIC` (topics include `build`, `run`, `mzx`, `compiler`, `standalone`, `stdin`). The pipeline behind these commands — MIR, verifier, optimizer levels O0–O3, register allocation — is documented in the [compiler guide](/docs/compiler/), and the MZX format rules in the [MZX build guide](/docs/mzx-build/).
 
 ## Source on stdin
 

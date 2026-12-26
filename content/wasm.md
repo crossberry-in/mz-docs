@@ -3,7 +3,7 @@ title: WebAssembly
 description: Run Mozhi in browsers and Node.js with the @crossberry/mozhi-wasm SDK.
 section: Development
 icon: code
-order: 13
+order: 20
 ---
 
 The **`@crossberry/mozhi-wasm`** package provides a WebAssembly runtime and JavaScript SDK for running Mozhi source in browsers and Node.js. It is separate from the native `mz` CLI installer. Installing the WASM package does not replace, upgrade or modify the native CLI.

@@ -10,6 +10,7 @@
 #   - Verifies SHA-256 before installation
 #
 # Usage:
+#   curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh
 #   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh
 #   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh -s -- --version v3.18.1
 #
@@ -280,23 +281,6 @@ case "${LIBC_TAG}-${ARCH_TAG}" in
     ;;
 esac
 
-# Resolve the release. Explicit versions are also restricted to Native tags.
-if [ -n "$VERSION" ]; then
-  case "$VERSION" in v*) TAG="$VERSION" ;; *) TAG="v$VERSION" ;; esac
-  is_native_tag "$TAG" || die "Rejected non-Native release tag: $TAG (expected vX.Y.Z)"
-  BASE="https://github.com/${REPO}/releases/download/${TAG}"
-  step "Using pinned Native release: $TAG"
-elif [ -n "${MOZHI_RELEASE_BASE:-}" ]; then
-  BASE="${MOZHI_RELEASE_BASE%/}"
-  die "MOZHI_RELEASE_BASE requires --version to prevent unverified release selection"
-else
-  step "Searching for the latest compatible Native release..."
-  TAG=$(resolve_latest_tag) || die "No compatible Native release found for ${PRIMARY_ASSET}. WASM releases are ignored."
-  is_native_tag "$TAG" || die "Release resolver returned a non-Native tag: $TAG"
-  BASE="https://github.com/${REPO}/releases/download/${TAG}"
-  ok "Selected Native release: $TAG"
-fi
-
 # Installation directory.
 if [ -n "$PREFIX" ]; then
   INSTALL_DIR="${PREFIX%/}/bin"
@@ -308,7 +292,8 @@ else
   INSTALL_DIR="${HOME}/.local/bin"
 fi
 
-# Uninstall.
+# Uninstall. Handled before any release resolution: removing an installation
+# must never require network access or a reachable release source.
 if [ "$DO_UNINSTALL" -eq 1 ]; then
   for _file in "$INSTALL_DIR/mozhi" "$INSTALL_DIR/mozhi-tui"; do
     if [ -f "$_file" ] || [ -L "$_file" ]; then
@@ -324,6 +309,30 @@ if [ "$DO_UNINSTALL" -eq 1 ]; then
     ok "Removed $INSTALL_DIR/mz"
   fi
   exit 0
+fi
+
+# Resolve the release. Explicit versions are also restricted to Native tags.
+if [ -n "$VERSION" ]; then
+  case "$VERSION" in v*) TAG="$VERSION" ;; *) TAG="v$VERSION" ;; esac
+  is_native_tag "$TAG" || die "Rejected non-Native release tag: $TAG (expected vX.Y.Z)"
+  if [ -n "${MOZHI_RELEASE_BASE:-}" ]; then
+    # Mirror/offline override. Honored only together with an explicit pin, so
+    # an unverified "latest" selection can never happen through this path.
+    # Checksum verification still applies to whatever this base serves.
+    BASE="${MOZHI_RELEASE_BASE%/}"
+    step "Using pinned Native release: $TAG (release base override)"
+  else
+    BASE="https://github.com/${REPO}/releases/download/${TAG}"
+    step "Using pinned Native release: $TAG"
+  fi
+elif [ -n "${MOZHI_RELEASE_BASE:-}" ]; then
+  die "MOZHI_RELEASE_BASE requires --version to prevent unverified release selection"
+else
+  step "Searching for the latest compatible Native release..."
+  TAG=$(resolve_latest_tag) || die "No compatible Native release found for ${PRIMARY_ASSET}. WASM releases are ignored."
+  is_native_tag "$TAG" || die "Release resolver returned a non-Native tag: $TAG"
+  BASE="https://github.com/${REPO}/releases/download/${TAG}"
+  ok "Selected Native release: $TAG"
 fi
 
 TMPDIR_MZ=$(mktemp -d 2>/dev/null || mktemp -d -t mozhi) ||
@@ -390,9 +399,25 @@ if [ "$DO_TUI" -eq 1 ]; then
   fi
 fi
 
-# Install only after successful checksum verification.
+# Install only after successful checksum verification. The previous binary is
+# kept beside the install until the smoke test passes, so a failed upgrade
+# leaves the working installation in place.
 mkdir -p "$INSTALL_DIR" || die "Cannot create install directory: $INSTALL_DIR"
 [ -w "$INSTALL_DIR" ] || die "Install directory is not writable: $INSTALL_DIR"
+
+BACKUP_PATH=""
+if [ -f "$INSTALL_DIR/mozhi" ] && [ ! -L "$INSTALL_DIR/mozhi" ]; then
+  if cp "$INSTALL_DIR/mozhi" "$INSTALL_DIR/.mozhi.upgrade-backup" 2>/dev/null; then
+    BACKUP_PATH="$INSTALL_DIR/.mozhi.upgrade-backup"
+  fi
+fi
+restore_backup() {
+  if [ -n "$BACKUP_PATH" ] && [ -f "$BACKUP_PATH" ]; then
+    if mv -f "$BACKUP_PATH" "$INSTALL_DIR/mozhi"; then
+      warn "Version test failed; previous $INSTALL_DIR/mozhi restored"
+    fi
+  fi
+}
 
 chmod 755 "$BIN_PATH"
 if ! mv -f "$BIN_PATH" "$INSTALL_DIR/mozhi"; then
@@ -455,8 +480,10 @@ esac
 # Smoke test.
 step "Running Mozhi version test..."
 if "$INSTALL_DIR/mozhi" --version; then
+  rm -f "${BACKUP_PATH:-}" 2>/dev/null || true
   ok "Mozhi Native installation completed"
 else
+  restore_backup
   die "Installed binary failed its version test"
 fi
 
