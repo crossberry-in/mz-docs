@@ -59,8 +59,8 @@ Every asset below ships in the [v3.20.0 release](https://github.com/crossberry-i
 | Linux ARM64 (musl/Alpine, static) | `mozhi-interpreter-alpine-arm64` | Fully supported — static musl binary |
 | macOS Intel | `mozhi-interpreter-macos-x86_64` | Supported — cross-compiled (same pipeline as every release); CI could not execute macOS hardware here — verify with `mz --version` after install |
 | macOS Apple Silicon | `mozhi-interpreter-macos-arm64` | Supported — cross-compiled (same pipeline as every release); CI could not execute macOS hardware here — verify with `mz --version` after install |
-| Android ARM64 (Termux) | `mozhi-interpreter-android-arm64` | Supported — Bionic build, executed on a real Android emulator |
-| Android x86_64 (Termux) | `mozhi-interpreter-android-x86_64` | Supported — Bionic build, executed on a real Android emulator |
+| Android ARM64 (Termux) | `mozhi-interpreter-android-arm64` | Build-verified (NDK r27d, Bionic API 24) — CI offers no Android execution (no KVM, no cross-arch emulator); verify after install with `mz --version` |
+| Android x86_64 (Termux) | `mozhi-interpreter-android-x86_64` | Build-verified (NDK r27d, Bionic API 24) — CI offers no Android execution (no KVM, no cross-arch emulator); verify after install with `mz --version` |
 | Windows 10/11 x86_64 | — | Not published yet: the interpreter still requires POSIX `pthread`/`sys/wait.h`; a port is pending |
 | FreeBSD / Linux RISC-V 64 | — | Not supported (no verified runtime) |
 | WebAssembly | — | Ships separately as the [Mozhi WASM SDK](/docs/wasm/) |
