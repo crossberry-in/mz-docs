@@ -483,6 +483,17 @@ resolve_latest_tag() {
 OS_NAME=$(uname -s)
 MACHINE=$(uname -m)
 
+# Android/Termux detection: Termux exports TERMUX_VERSION, plain Android
+# kernels report "Android" for uname -o. Bionic builds are Termux-native.
+IS_ANDROID=0
+if [ -n "${TERMUX_VERSION:-}" ]; then
+  IS_ANDROID=1
+elif [ "$(uname -o 2>/dev/null)" = "Android" ]; then
+  IS_ANDROID=1
+elif case "${PREFIX:-}" in *com.termux*) true ;; *) false ;; esac; then
+  IS_ANDROID=1
+fi
+
 case "$MACHINE" in
   x86_64|amd64|AMD64) ARCH_TAG="x86_64" ;;
   aarch64|arm64|ARM64) ARCH_TAG="arm64" ;;
@@ -492,7 +503,9 @@ esac
 LIBC_TAG=""
 case "$OS_NAME" in
   Linux)
-    if [ -r /etc/os-release ] &&
+    if [ "$IS_ANDROID" -eq 1 ]; then
+      LIBC_TAG="bionic"
+    elif [ -r /etc/os-release ] &&
        grep -qi '^ID=alpine' /etc/os-release 2>/dev/null; then
       LIBC_TAG="musl"
     elif command -v ldd >/dev/null 2>&1 &&
@@ -533,6 +546,14 @@ case "${LIBC_TAG}-${ARCH_TAG}" in
   musl-arm64)
     PRIMARY_ASSET="mozhi-interpreter-alpine-arm64"
     TUI_ASSET="mozhi-tui-linux-arm64"
+    ;;
+  bionic-arm64)
+    PRIMARY_ASSET="mozhi-interpreter-android-arm64"
+    TUI_ASSET="mozhi-tui-linux-arm64"
+    ;;
+  bionic-x86_64)
+    PRIMARY_ASSET="mozhi-interpreter-android-x86_64"
+    TUI_ASSET="mozhi-tui-linux-amd64"
     ;;
   -x86_64)
     PRIMARY_ASSET="mozhi-interpreter-macos-x86_64"

@@ -1,3 +1,4 @@
+
 #!/bin/sh
 # =============================================================================
 # Mozhi Native Binary Installer
@@ -22,8 +23,10 @@
 #   --add-path         Add install directory to shell profile files
 #   --no-mz            Do not create the mz shortcut
 #   --uninstall        Remove installed Mozhi binaries
-#   --no-banner        Accepted for compatibility
-#   --no-anim          Accepted for compatibility
+#   --dry-run          Show the install plan and exit
+#   --no-banner        Hide the logo
+#   --no-anim          Disable animations
+#   --no-color         Disable colors
 #   -h, --help         Show help
 #
 # Environment:
@@ -35,6 +38,8 @@
 
 set -eu
 umask 022
+# Remember the user's locale (for Unicode detection) before forcing C.
+_USER_LOCALE="${LC_ALL:-${LC_CTYPE:-${LANG:-}}}"
 LC_ALL=C
 export LC_ALL
 
@@ -47,17 +52,274 @@ DO_SYSTEM=0
 DO_ADDPATH=0
 DO_UNINSTALL=0
 DO_ALIAS=1
+DRY_RUN=0
 PREFIX=""
 WANT_VERSION=""
 
+# -----------------------------------------------------------------------------
+# Terminal UI (presentation only)
+# -----------------------------------------------------------------------------
+UI_ANIM=1
+UI_BANNER=1
+UI_COLOR=1
+UI_PID=""
+UI_CURSOR_HIDDEN=0
+for _arg in "$@"; do
+  case "$_arg" in
+    --no-anim) UI_ANIM=0 ;;
+    --no-banner) UI_BANNER=0 ;;
+    --no-color) UI_COLOR=0 ;;
+  esac
+done
+if [ ! -t 2 ] || [ "${TERM:-dumb}" = "dumb" ]; then UI_ANIM=0; UI_COLOR=0; fi
+[ -z "${CI:-}" ] || UI_ANIM=0
+[ -z "${NO_COLOR:-}" ] || UI_COLOR=0
+# Fractional sleep is not guaranteed by POSIX; no animation without it.
+sleep 0.01 2>/dev/null || UI_ANIM=0
+
+case "$_USER_LOCALE" in
+  *UTF-8*|*utf-8*|*UTF8*|*utf8*) UI_UTF=1 ;;
+  *) UI_UTF=0 ;;
+esac
+
+C0="" CB="" CD="" C1="" C2="" C3="" CG="" CY="" CR=""
+if [ "$UI_COLOR" -eq 1 ]; then
+  _e=$(printf '\033')
+  C0="${_e}[0m"; CB="${_e}[1m"; CD="${_e}[2m"
+  C1="${_e}[38;5;51m"; C2="${_e}[38;5;39m"; C3="${_e}[38;5;135m"
+  CG="${_e}[38;5;84m"; CY="${_e}[38;5;220m"; CR="${_e}[38;5;203m"
+fi
+
+if [ "$UI_UTF" -eq 1 ]; then
+  I_STEP="▚▞" I_OK="▟▙" I_WARN="▲▲" I_ERR="▜▛"
+  B_FULL="█" B_EMPTY="░" B_MID="▒" B_HI="▓"
+  BX_TL="╭" BX_BL="╰" BX_V="│" BX_H="─"
+  WAVE="▁ ▂ ▃ ▄ ▅ ▆ ▇ █ ▇ ▆ ▅ ▄ ▃ ▂"
+  SPIN="⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏"
+else
+  I_STEP="::" I_OK="OK" I_WARN="!!" I_ERR="XX"
+  B_FULL="#" B_EMPTY="." B_MID="-" B_HI="="
+  BX_TL="+" BX_BL="+" BX_V="|" BX_H="-"
+  WAVE="_ . - = ^ = - ."
+  SPIN='| / - \'
+fi
+
 say()  { printf '%s\n' "$*" >&2; }
-step() { say "==> $*"; }
-ok()   { say "[OK] $*"; }
-warn() { say "[WARN] $*"; }
-die()  { say "[ERROR] $*"; exit 1; }
+step() { say "  ${C2}${I_STEP}${C0} $*"; }
+ok()   { say "  ${CG}${I_OK}${C0} $*"; }
+warn() { say "  ${CY}${I_WARN} $*${C0}"; }
+die()  { say "  ${CR}${I_ERR} $*${C0}"; exit 1; }
+
+# Repeat a string: ui_rep CHAR COUNT
+ui_rep() {
+  _s=""; _i=0
+  while [ "$_i" -lt "$2" ]; do _s="$_s$1"; _i=$((_i + 1)); done
+  printf '%s' "$_s"
+}
+
+ui_hide() { [ "$UI_ANIM" -eq 0 ] || { printf '\033[?25l' >&2; UI_CURSOR_HIDDEN=1; }; }
+ui_show() { [ "$UI_CURSOR_HIDDEN" -eq 0 ] || { printf '\033[?25h' >&2; UI_CURSOR_HIDDEN=0; }; }
+
+# Measure the terminal. Sets COLS, W (card width) and BW (progress bar width).
+ui_width() {
+  _sz=""
+  [ ! -t 2 ] || _sz=$( (stty size </dev/tty) 2>/dev/null ) || _sz=""
+  COLS="${_sz##* }"
+  [ -n "$COLS" ] || COLS="${COLUMNS:-80}"
+  case "$COLS" in *[!0-9]*) COLS=80 ;; esac
+  [ "$COLS" -gt 0 ] || COLS=80
+  [ "$COLS" -ge 24 ] || COLS=24
+  W=$((COLS - 4)); [ "$W" -le 46 ] || W=46
+  BW=$((COLS - 12)); [ "$BW" -le 32 ] || BW=32
+}
+
+# A slice of the wave: ui_wave PHASE WIDTH
+ui_wave() {
+  _ph="$1"; _ww="$2"; _wo=""; _wn=0
+  set -f
+  # shellcheck disable=SC2086
+  set -- $WAVE
+  shift $((_ph % $#))
+  while [ "$_wn" -lt "$_ww" ]; do
+    # shellcheck disable=SC2086
+    [ "$#" -gt 0 ] || set -- $WAVE
+    _wo="$_wo$1"; shift; _wn=$((_wn + 1))
+  done
+  set +f
+  printf '%s' "$_wo"
+}
+
+# Rolling three-color wave that settles on its last frame.
+ui_sweep() {
+  [ "$UI_ANIM" -eq 1 ] || return 0
+  ui_width
+  _t=$((W / 3)); _k=0
+  ui_hide
+  while [ "$_k" -lt 14 ]; do
+    printf '\r  %s%s%s%s%s%s%s' "$C1" "$(ui_wave "$_k" "$_t")" \
+      "$C2" "$(ui_wave $((_k + _t)) "$_t")" \
+      "$C3" "$(ui_wave $((_k + _t + _t)) $((W - _t - _t)))" "$C0" >&2
+    _k=$((_k + 1))
+    sleep 0.04
+  done
+  printf '\n' >&2
+  ui_show
+}
+
+# Full redraw of the screen start (only on a real animated terminal).
+ui_banner() {
+  [ "$UI_BANNER" -eq 1 ] || return 0
+  [ "$UI_ANIM" -eq 0 ] || printf '\033[2J\033[H' >&2
+  say ""
+  if [ "$UI_UTF" -eq 1 ]; then
+    for _row in "${C1}██▄   ▄██" "${C1}███▄ ▄███" "${C2}██ ▀█▀ ██" \
+                "${C2}██  ▀  ██" "${C3}██     ██"; do
+      say "      ${_row}${C0}"
+      [ "$UI_ANIM" -eq 0 ] || sleep 0.06
+    done
+  fi
+  say "      ${CB}M O Z H I${C0}"
+  say "      ${CD}by CrossberryWeb${C0}"
+  ui_sweep
+}
+
+# Numbered phase heading: ui_phase N TITLE
+ui_phase() {
+  say ""
+  say "  ${C3}[$1/4]${C0} ${CB}$2${C0}"
+}
+
+# Frosted "glass" card: ui_card TITLE "Label|Value"...
+# Narrow terminals stack each value under its label.
+ui_card() {
+  ui_width
+  _title="$1"; shift
+  _line=$(ui_rep "$BX_H" "$W")
+  say "  ${C2}${BX_TL}${_line}${C0}"
+  say "  ${C2}${BX_V}${C0} ${C1}${B_EMPTY}${B_MID}${B_HI}${C0} ${CB}${_title}${C0}"
+  for _kv in "$@"; do
+    if [ "$COLS" -ge 60 ]; then
+      say "  ${C2}${BX_V}${C0}   ${CD}${_kv%%|*}${C0}  ${_kv#*|}"
+    else
+      say "  ${C2}${BX_V}${C0}   ${CD}${_kv%%|*}${C0}"
+      say "  ${C2}${BX_V}${C0}     ${_kv#*|}"
+    fi
+  done
+  say "  ${C2}${BX_BL}${_line}${C0}"
+}
+
+# Skeleton placeholder row with a moving highlight: ui_shimmer POS WIDTH
+ui_shimmer() {
+  _n=0; _out=""
+  while [ "$_n" -lt "$2" ]; do
+    case $((_n - $1)) in
+      0) _out="$_out$B_HI" ;;
+      -1|1) _out="$_out$B_MID" ;;
+      *) _out="$_out$B_EMPTY" ;;
+    esac
+    _n=$((_n + 1))
+  done
+  printf '%s' "$_out"
+}
+
+# Skeleton loader plus wave while a background PID runs: ui_skeleton PID LABEL
+ui_skeleton() {
+  ui_width
+  _s1=$((COLS - 10)); [ "$_s1" -le 28 ] || _s1=28
+  _s2=$((_s1 * 2 / 3))
+  _f=0
+  ui_hide
+  printf '  %s%s%s %.*s\n\n\n\n' "$C1" "$I_STEP" "$C0" $((COLS - 6)) "$2" >&2
+  while kill -0 "$1" 2>/dev/null; do
+    _p=$((_f * 2 % (_s1 + 4) - 2))
+    printf '\033[3A' >&2
+    printf '\r\033[K  %s%s  %s%s\n' "$CD" "$B_MID$B_MID" "$(ui_shimmer "$_p" "$_s1")" "$C0" >&2
+    printf '\r\033[K  %s%s  %s%s\n' "$CD" "$B_MID$B_MID" "$(ui_shimmer "$_p" "$_s2")" "$C0" >&2
+    printf '\r\033[K  %s%s%s\n' "$C2" "$(ui_wave "$_f" $((_s1 + 4)))" "$C0" >&2
+    _f=$((_f + 1))
+    sleep 0.08
+  done
+  printf '\033[3A\r\033[J' >&2
+  ui_show
+}
+
+# Size of the final response after redirects; 0 if unknown.
+ui_remote_size() {
+  command -v curl >/dev/null 2>&1 || { echo 0; return 0; }
+  curl -fsSIL --max-time 10 "$1" 2>/dev/null | tr -d '\r' |
+    awk 'tolower($1) == "content-length:" { n = $2 } END { print n + 0 }'
+}
+
+ui_kb() { echo "$((($1 + 1023) / 1024)) KB"; }
+
+# Pick spinner frame N from the remaining arguments into $FRAME.
+set_frame() {
+  _n=$(($1 % ($# - 1)))
+  shift
+  shift "$_n"
+  FRAME="$1"
+}
+
+# fetch() with a live progress bar. Same arguments and success/failure result.
+ui_fetch() {
+  if [ "$UI_ANIM" -eq 0 ]; then
+    fetch "$1" "$2"
+    return
+  fi
+  _total=$(ui_remote_size "$1") || _total=0
+  _log="$TMPDIR_MZ/fetch.log"
+  fetch "$1" "$2" 2>"$_log" &
+  UI_PID=$!
+  _f=0
+  ui_width
+  _t0=$(date +%s)
+  ui_hide
+  printf '\n\n' >&2
+  while kill -0 "$UI_PID" 2>/dev/null; do
+    _have=0
+    [ ! -f "$2" ] || _have=$(($(wc -c <"$2")))
+    set -f
+    # shellcheck disable=SC2086
+    set_frame "$_f" $SPIN
+    set +f
+    _el=$(($(date +%s) - _t0)); [ "$_el" -gt 0 ] || _el=1
+    _speed=$((_have / _el))
+    if [ "${_total:-0}" -gt 0 ]; then
+      _pct=$((_have * 100 / _total))
+      [ "$_pct" -le 100 ] || _pct=100
+      _fill=$((_pct * BW / 100))
+      _bar="$C2$(ui_wave "$_f" "$_fill")$CD$(ui_rep "$B_EMPTY" $((BW - _fill)))$C0"
+      _bar="$_bar $(printf '%3s%%' "$_pct")"
+      _info="$(ui_kb "$_have") / $(ui_kb "$_total")  $(ui_kb "$_speed")/s"
+      # Narrow screens keep only speed and time left.
+      [ "$COLS" -ge 44 ] || _info="$(ui_kb "$_speed")/s"
+      if [ "$_speed" -gt 0 ] && [ "$_total" -gt "$_have" ]; then
+        _info="$_info  $(((_total - _have) / _speed + 1))s left"
+      fi
+    else
+      _bar="$C2$(ui_wave "$_f" "$BW")$C0"
+      _info="$(ui_kb "$_have")  $(ui_kb "$_speed")/s"
+    fi
+    printf '\033[2A\r\033[K  %s%s%s %s\n' "$C1" "$FRAME" "$C0" "$_bar" >&2
+    printf '\r\033[K    %s%.*s%s\n' "$CD" $((COLS - 5)) "$_info" "$C0" >&2
+    _f=$((_f + 1))
+    sleep 0.1
+  done
+  _rc=0
+  wait "$UI_PID" || _rc=$?
+  UI_PID=""
+  printf '\033[2A\r\033[J' >&2
+  ui_show
+  if [ "$_rc" -eq 0 ]; then
+    [ ! -f "$2" ] || ok "Downloaded $(ui_kb $(($(wc -c <"$2"))))"
+  else
+    cat "$_log" >&2
+  fi
+  return "$_rc"
+}
 
 usage() {
-  cat <<'EOF'
+  cat <<'USAGE'
 Mozhi Native Binary Installer
 
 Usage:
@@ -71,15 +333,18 @@ Options:
   --add-path         Add install directory to shell profile files
   --no-mz            Do not create the mz shortcut
   --uninstall        Remove installed Mozhi binaries
-  --no-banner        No-op compatibility option
-  --no-anim          No-op compatibility option
+  --dry-run          Show the install plan and exit
+  --no-banner        Hide the logo
+  --no-anim          Disable animations
+  --no-color         Disable colors
   -h, --help         Show this help
 
 Environment:
   MOZHI_VERSION
   MOZHI_INSTALL_DIR
   MOZHI_RELEASE_BASE
-EOF
+  NO_COLOR
+USAGE
 }
 
 while [ "$#" -gt 0 ]; do
@@ -110,7 +375,8 @@ while [ "$#" -gt 0 ]; do
     --add-path) DO_ADDPATH=1; shift ;;
     --no-mz) DO_ALIAS=0; shift ;;
     --uninstall) DO_UNINSTALL=1; shift ;;
-    --no-banner|--no-anim) shift ;;
+    --dry-run) DRY_RUN=1; shift ;;
+    --no-banner|--no-anim|--no-color) shift ;;
     --help|-h) usage; exit 0 ;;
     *) die "Unknown option: $1" ;;
   esac
@@ -217,6 +483,17 @@ resolve_latest_tag() {
 OS_NAME=$(uname -s)
 MACHINE=$(uname -m)
 
+# Android/Termux detection: Termux exports TERMUX_VERSION, plain Android
+# kernels report "Android" for uname -o. Bionic builds are Termux-native.
+IS_ANDROID=0
+if [ -n "${TERMUX_VERSION:-}" ]; then
+  IS_ANDROID=1
+elif [ "$(uname -o 2>/dev/null)" = "Android" ]; then
+  IS_ANDROID=1
+elif case "${PREFIX:-}" in *com.termux*) true ;; *) false ;; esac; then
+  IS_ANDROID=1
+fi
+
 case "$MACHINE" in
   x86_64|amd64|AMD64) ARCH_TAG="x86_64" ;;
   aarch64|arm64|ARM64) ARCH_TAG="arm64" ;;
@@ -226,7 +503,9 @@ esac
 LIBC_TAG=""
 case "$OS_NAME" in
   Linux)
-    if [ -r /etc/os-release ] &&
+    if [ "$IS_ANDROID" -eq 1 ]; then
+      LIBC_TAG="bionic"
+    elif [ -r /etc/os-release ] &&
        grep -qi '^ID=alpine' /etc/os-release 2>/dev/null; then
       LIBC_TAG="musl"
     elif command -v ldd >/dev/null 2>&1 &&
@@ -268,6 +547,14 @@ case "${LIBC_TAG}-${ARCH_TAG}" in
     PRIMARY_ASSET="mozhi-interpreter-alpine-arm64"
     TUI_ASSET="mozhi-tui-linux-arm64"
     ;;
+  bionic-arm64)
+    PRIMARY_ASSET="mozhi-interpreter-android-arm64"
+    TUI_ASSET="mozhi-tui-linux-arm64"
+    ;;
+  bionic-x86_64)
+    PRIMARY_ASSET="mozhi-interpreter-android-x86_64"
+    TUI_ASSET="mozhi-tui-linux-amd64"
+    ;;
   -x86_64)
     PRIMARY_ASSET="mozhi-interpreter-macos-x86_64"
     TUI_ASSET="mozhi-tui-darwin-amd64"
@@ -295,6 +582,10 @@ fi
 # Uninstall. Handled before any release resolution: removing an installation
 # must never require network access or a reachable release source.
 if [ "$DO_UNINSTALL" -eq 1 ]; then
+  if [ "$DRY_RUN" -eq 1 ]; then
+    ok "Dry run: would uninstall from $INSTALL_DIR"
+    exit 0
+  fi
   for _file in "$INSTALL_DIR/mozhi" "$INSTALL_DIR/mozhi-tui"; do
     if [ -f "$_file" ] || [ -L "$_file" ]; then
       rm -f "$_file" && ok "Removed $_file"
@@ -310,6 +601,23 @@ if [ "$DO_UNINSTALL" -eq 1 ]; then
   fi
   exit 0
 fi
+
+START_TIME=$(date +%s)
+TMPDIR_MZ=$(mktemp -d 2>/dev/null || mktemp -d -t mozhi) ||
+  die "Could not create temporary directory"
+cleanup() {
+  [ -z "$UI_PID" ] || kill "$UI_PID" 2>/dev/null || true
+  ui_show
+  rm -rf "$TMPDIR_MZ"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+ui_banner
+ui_width
+ui_phase 1 "Release"
 
 # Resolve the release. Explicit versions are also restricted to Native tags.
 if [ -n "$VERSION" ]; then
@@ -328,40 +636,54 @@ if [ -n "$VERSION" ]; then
 elif [ -n "${MOZHI_RELEASE_BASE:-}" ]; then
   die "MOZHI_RELEASE_BASE requires --version to prevent unverified release selection"
 else
-  step "Searching for the latest compatible Native release..."
-  TAG=$(resolve_latest_tag) || die "No compatible Native release found for ${PRIMARY_ASSET}. WASM releases are ignored."
+  _rc=0
+  if [ "$UI_ANIM" -eq 1 ]; then
+    resolve_latest_tag >"$TMPDIR_MZ/tag" 2>"$TMPDIR_MZ/resolve.log" &
+    UI_PID=$!
+    ui_skeleton "$UI_PID" "Finding latest release"
+    wait "$UI_PID" || _rc=$?
+    UI_PID=""
+    cat "$TMPDIR_MZ/resolve.log" >&2
+  else
+    step "Searching for the latest compatible Native release..."
+    resolve_latest_tag >"$TMPDIR_MZ/tag" || _rc=$?
+  fi
+  [ "$_rc" -eq 0 ] || die "No compatible Native release found for ${PRIMARY_ASSET}. WASM releases are ignored."
+  TAG=$(cat "$TMPDIR_MZ/tag")
   is_native_tag "$TAG" || die "Release resolver returned a non-Native tag: $TAG"
   BASE="https://github.com/${REPO}/releases/download/${TAG}"
   ok "Selected Native release: $TAG"
 fi
 
-TMPDIR_MZ=$(mktemp -d 2>/dev/null || mktemp -d -t mozhi) ||
-  die "Could not create temporary directory"
-cleanup() { rm -rf "$TMPDIR_MZ"; }
-trap cleanup EXIT HUP INT TERM
+say ""
+ui_card "Mozhi Native installer" \
+  "Platform|$OS_NAME / $ARCH_TAG ${LIBC_TAG:+($LIBC_TAG)}" \
+  "Asset   |$PRIMARY_ASSET" \
+  "Release |$TAG" \
+  "Install |$INSTALL_DIR"
+say ""
 
-say ""
-say "Mozhi Native installer"
-say "  Platform : $OS_NAME / $ARCH_TAG ${LIBC_TAG:+($LIBC_TAG)}"
-say "  Asset    : $PRIMARY_ASSET"
-say "  Release  : $TAG"
-say "  Install  : $INSTALL_DIR"
-say ""
+if [ "$DRY_RUN" -eq 1 ]; then
+  ok "Dry run: nothing downloaded or installed"
+  exit 0
+fi
 
 # Download native binary, with the existing Linux musl fallback.
 BIN_PATH="$TMPDIR_MZ/mozhi"
+ui_phase 2 "Download"
 step "Downloading $PRIMARY_ASSET..."
-if ! fetch "${BASE}/${PRIMARY_ASSET}" "$BIN_PATH"; then
+if ! ui_fetch "${BASE}/${PRIMARY_ASSET}" "$BIN_PATH"; then
   [ -n "$FALLBACK_ASSET" ] || die "Native binary not found: $PRIMARY_ASSET"
   warn "$PRIMARY_ASSET unavailable; trying $FALLBACK_ASSET"
   PRIMARY_ASSET="$FALLBACK_ASSET"
-  fetch "${BASE}/${PRIMARY_ASSET}" "$BIN_PATH" ||
+  ui_fetch "${BASE}/${PRIMARY_ASSET}" "$BIN_PATH" ||
     die "Native binary not found: $PRIMARY_ASSET"
 fi
 [ -s "$BIN_PATH" ] || die "Downloaded binary is empty"
 
 # Fetch and verify checksums. No installation occurs before verification.
 CHECKSUM_FILE="$TMPDIR_MZ/checksums-sha256.txt"
+ui_phase 3 "Verify"
 step "Downloading release checksums..."
 fetch "${BASE}/checksums-sha256.txt" "$CHECKSUM_FILE" ||
   die "checksums-sha256.txt is missing; refusing to install"
@@ -383,7 +705,7 @@ ok "SHA-256 verified"
 TUI_PATH=""
 if [ "$DO_TUI" -eq 1 ]; then
   TUI_PATH="$TMPDIR_MZ/mozhi-tui"
-  if fetch "${BASE}/${TUI_ASSET}" "$TUI_PATH" && [ -s "$TUI_PATH" ]; then
+  if ui_fetch "${BASE}/${TUI_ASSET}" "$TUI_PATH" && [ -s "$TUI_PATH" ]; then
     TUI_EXPECTED=$(awk -v name="$TUI_ASSET" '$2 == name {print $1; exit}' "$CHECKSUM_FILE")
     [ -n "$TUI_EXPECTED" ] || die "$TUI_ASSET is not listed in checksums-sha256.txt"
     if command -v sha256sum >/dev/null 2>&1; then
@@ -402,6 +724,7 @@ fi
 # Install only after successful checksum verification. The previous binary is
 # kept beside the install until the smoke test passes, so a failed upgrade
 # leaves the working installation in place.
+ui_phase 4 "Install"
 mkdir -p "$INSTALL_DIR" || die "Cannot create install directory: $INSTALL_DIR"
 [ -w "$INSTALL_DIR" ] || die "Install directory is not writable: $INSTALL_DIR"
 
@@ -492,4 +815,11 @@ if [ -x "$INSTALL_DIR/mz" ] && "$INSTALL_DIR/mz" --version >/dev/null 2>&1; then
 fi
 
 say ""
-say "Created by CrossberryWeb - $SITE"
+ui_sweep
+ui_card "Ready" \
+  "Version |$TAG" \
+  "SHA-256 |$(printf '%.16s' "$ACTUAL")..." \
+  "Time    |$(($(date +%s) - START_TIME))s" \
+  "Run     |mozhi --version"
+say ""
+say "  ${CD}Created by CrossberryWeb - $SITE${C0}"

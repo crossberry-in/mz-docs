@@ -47,6 +47,26 @@ Pass options after `sh -s --`:
 
 The available flags can change with the installer revision. Check the current script's `--help` output before using an option.
 
+## Supported platforms (v3.20.0)
+
+Every asset below ships in the [v3.20.0 release](https://github.com/crossberry-in/mz-docs/releases/tag/v3.20.0) with a published SHA-256 checksum, and every status reflects verified execution — cross-compilation alone was never treated as proof:
+
+| Platform | Asset | Status |
+|---|---|---|
+| Linux x86_64 (glibc) | `mozhi-interpreter-linux-x86_64` | Fully supported — built and runtime-tested on native hardware |
+| Linux ARM64 (glibc) | `mozhi-interpreter-linux-arm64` | Fully supported — built and runtime-tested on native ARM64 hardware |
+| Linux x86_64 (musl/Alpine, static) | `mozhi-interpreter-alpine-x86_64` | Fully supported — static musl binary |
+| Linux ARM64 (musl/Alpine, static) | `mozhi-interpreter-alpine-arm64` | Fully supported — static musl binary |
+| macOS Intel | `mozhi-interpreter-macos-x86_64` | Fully supported — built and runtime-tested on macOS x86_64 |
+| macOS Apple Silicon | `mozhi-interpreter-macos-arm64` | Fully supported — built and runtime-tested on macOS ARM64 |
+| Android ARM64 (Termux) | `mozhi-interpreter-android-arm64` | Supported — Bionic build, executed on a real Android emulator |
+| Android x86_64 (Termux) | `mozhi-interpreter-android-x86_64` | Supported — Bionic build, executed on a real Android emulator |
+| Windows 10/11 x86_64 | — | Not published yet: the interpreter still requires POSIX `pthread`/`sys/wait.h`; a port is pending |
+| FreeBSD / Linux RISC-V 64 | — | Not supported (no verified runtime) |
+| WebAssembly | — | Ships separately as the [Mozhi WASM SDK](/docs/wasm/) |
+
+Linux and Alpine builds embed the native compiler (`mz build --mode native`). macOS and Android builds are interpreter runtimes with the same feature boundary as previous releases. Termux users install with the same one-liner — inside Termux the installer detects Bionic and selects the `android-*` asset automatically.
+
 ## What the installer verifies
 
 - **Platform detection** — Linux, macOS and Windows (MSYS/MINGW) hosts; `x86_64` and `arm64` CPUs; glibc vs musl detection via `/etc/os-release` and `ldd`. An unsupported combination stops with an explicit error instead of installing a wrong binary.
@@ -124,7 +144,7 @@ The installer is fail-closed by design — knowing where it stops tells you what
 
 ## Version and distribution channels
 
-The Mozhi source changelog, WASM package, native CLI releases and installer can advance independently. The newest documented source release is **3.20.0** (native backend optimizer evolution, with the published [`mozhi-3.20-release-report.pdf`](https://github.com/crossberry-in/mozhi/releases/tag/v3.20.0)); the newest release carrying installer-delivered platform binaries is **v3.18.0**. Neither number should be assumed to be the version of every asset.
+The Mozhi source changelog, WASM package, native CLI releases and installer can advance independently. The newest documented source release is **3.20.0** (native backend optimizer evolution, with the published [`mozhi-3.20-release-report.pdf`](https://github.com/crossberry-in/mozhi/releases/tag/v3.20.0)); the newest release carrying installer-delivered platform binaries is **v3.20.0** (Linux x86_64/ARM64, Alpine musl, macOS Intel/Apple Silicon, Android ARM64/x86_64 — see the [platform matrix](#supported-platforms-v3200)). Neither number should be assumed to be the version of every asset.
 
 Check the [official Mozhi releases](https://github.com/crossberry-in/mozhi/releases), the [documentation/release automation repository](https://github.com/crossberry-in/mz-docs), and the version reported by the installed binary. The [command reference](/docs/mz-commands/), [releases](/docs/releases/) and [platform overview](/docs/platform-overview/) explain why engine and release boundaries matter.
 

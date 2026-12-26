@@ -18,6 +18,7 @@ const ASSETS = [
   'mozhi-interpreter-linux-x86_64', 'mozhi-interpreter-linux-arm64',
   'mozhi-interpreter-alpine-x86_64', 'mozhi-interpreter-alpine-arm64',
   'mozhi-interpreter-macos-x86_64', 'mozhi-interpreter-macos-arm64',
+  'mozhi-interpreter-android-arm64', 'mozhi-interpreter-android-x86_64',
   'mozhi-tui-linux-amd64', 'mozhi-tui-linux-arm64',
   'mozhi-tui-darwin-amd64', 'mozhi-tui-darwin-arm64',
 ];
@@ -163,6 +164,23 @@ test('MOZHI_RELEASE_BASE without --version fails closed', async () => {
     const { r, tmp } = await runInstaller([], { MOZHI_RELEASE_BASE: base });
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /MOZHI_RELEASE_BASE requires --version/);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  } finally {
+    await stopServer(server);
+  }
+});
+
+test('Termux detection selects the Bionic android asset', async () => {
+  const server = await startServer({});
+  const base = `http://127.0.0.1:${server.address().port}/releases/latest/download`;
+  try {
+    const { r, installDir, tmp } = await runInstaller(['--version', TAG], {
+      MOZHI_RELEASE_BASE: base,
+      TERMUX_VERSION: '0.118.0',
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /mozhi-interpreter-android-(arm64|x86_64)/);
+    assert.ok(fs.existsSync(path.join(installDir, 'mozhi')));
     fs.rmSync(tmp, { recursive: true, force: true });
   } finally {
     await stopServer(server);
