@@ -5,7 +5,8 @@
 # Created by CrossberryWeb - https://crossberry.vercel.app
 #
 # Native releases ONLY:
-#   - Accepts tags: vX.Y.Z
+#   - Accepts tags: vX.Y.Z (stable) and vX.Y.Z-<prerelease> (experimental
+#     alpha/beta builds, installable only through an explicit --version pin)
 #   - Rejects tags: wasm-vX.Y.Z and all non-native tags
 #   - Requires the platform's native binary asset in the release
 #   - Verifies SHA-256 before installation
@@ -16,7 +17,7 @@
 #   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh -s -- --version v3.18.1
 #
 # Options:
-#   --version vX.Y.Z   Install a specific Native release
+#   --version vX.Y.Z[-pre]  Install a specific Native or pre-release build
 #   --system           Install to /usr/local/bin
 #   --prefix DIR       Install to DIR/bin
 #   --with-tui         Also install mozhi-tui if present
@@ -326,7 +327,10 @@ Usage:
   install.sh [options]
 
 Options:
-  --version vX.Y.Z   Install a specific Native release
+  --version vX.Y.Z[-pre]
+                     Install a specific Native release; a pre-release label
+                     such as v3.20.0-alpha.2 is only installable through
+                     this explicit pin
   --system           Install to /usr/local/bin
   --prefix DIR       Install to DIR/bin
   --with-tui         Also install mozhi-tui if present
@@ -385,17 +389,11 @@ done
 VERSION="${WANT_VERSION:-${MOZHI_VERSION:-}}"
 
 # A native release tag must be exactly vMAJOR.MINOR.PATCH.
-is_native_tag() {
-  case "$1" in
-    v[0-9]*.[0-9]*.[0-9]*) ;;
-    *) return 1 ;;
-  esac
-
-  # Reject suffixes, prerelease labels, and extra components.
-  _rest="${1#v}"
-  _major="${_rest%%.*}"
-  _tail="${_rest#*.}"
-  [ "$_tail" != "$_rest" ] || return 1
+_numeric_triple() {
+  # $1 must be exactly MAJOR.MINOR.PATCH, all-numeric, no empty fields.
+  _major="${1%%.*}"
+  _tail="${1#*.}"
+  [ "$_tail" != "$1" ] || return 1
   _minor="${_tail%%.*}"
   _patch="${_tail#*.}"
 
@@ -403,6 +401,35 @@ is_native_tag() {
     *[!0-9:]*|::*|:*|*:) return 1 ;;
   esac
   [ -n "$_major" ] && [ -n "$_minor" ] && [ -n "$_patch" ] || return 1
+  return 0
+}
+
+is_native_tag() {
+  case "$1" in
+    v[0-9]*.[0-9]*.[0-9]*) ;;
+    *) return 1 ;;
+  esac
+
+  _numeric_triple "${1#v}"
+}
+
+# Experimental pre-release tag: vX.Y.Z-<suffix> (e.g. v3.20.0-alpha.2).
+# Installable only through an explicit --version pin; the default
+# resolver keeps resolving stable releases exclusively.
+is_prerelease_tag() {
+  case "$1" in
+    v[0-9]*.[0-9]*.[0-9]*-*) ;;
+    *) return 1 ;;
+  esac
+
+  _core="${1%%-*}"
+  _numeric_triple "${_core#v}" || return 1
+
+  _suf="${1#*-}"
+  case "$_suf" in
+    *[!0-9A-Za-z.-]*) return 1 ;;
+  esac
+  [ -n "$_suf" ] || return 1
   return 0
 }
 
@@ -636,10 +663,17 @@ ui_banner
 ui_width
 ui_phase 1 "Release"
 
-# Resolve the release. Explicit versions are also restricted to Native tags.
+# Resolve the release. Explicit pins accept stable and pre-release Native
+# tags; the default resolver stays stable-only.
 if [ -n "$VERSION" ]; then
   case "$VERSION" in v*) TAG="$VERSION" ;; *) TAG="v$VERSION" ;; esac
-  is_native_tag "$TAG" || die "Rejected non-Native release tag: $TAG (expected vX.Y.Z)"
+  if is_native_tag "$TAG"; then
+    :
+  elif is_prerelease_tag "$TAG"; then
+    warn "Experimental pre-release $TAG — intended for testing, not production installs"
+  else
+    die "Rejected non-Native release tag: $TAG (expected vX.Y.Z or vX.Y.Z-<prerelease>)"
+  fi
   if [ -n "${MOZHI_RELEASE_BASE:-}" ]; then
     # Mirror/offline override. Honored only together with an explicit pin, so
     # an unverified "latest" selection can never happen through this path.

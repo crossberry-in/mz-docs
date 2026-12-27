@@ -118,19 +118,34 @@ If the shell cannot find the command, check that the install directory is on `PA
 
 ## Experimental alpha channel
 
-Experimental builds are published as GitHub **pre-releases** (for example [`v3.20.0-alpha.1`](https://github.com/crossberry-in/mozhi/releases/tag/v3.20.0-alpha.1)) and are **not** picked up by the one-line installer, which keeps resolving stable releases. To try an alpha without touching a stable installation, download it explicitly into an isolated directory and invoke it by path:
+Experimental builds are published as **pre-releases** on the binary release page — for example [`v3.20.0-alpha.2`](https://github.com/crossberry-in/mz-docs/releases/tag/v3.20.0-alpha.2) — and as source-built tarballs on the [development repo](https://github.com/crossberry-in/mozhi/releases/tag/v3.20.0-alpha.2). The default one-line installer keeps resolving stable releases only; to install an alpha, pin the exact version and isolate it in its own prefix:
+
+```sh
+curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh -s -- \
+  --version v3.20.0-alpha.2 --prefix "$HOME/.mozhi-alpha"
+~/.mozhi-alpha/bin/mozhi --version   # → Mozhi 3.20.0-alpha.2
+```
+
+A pre-release tag such as `v3.20.0-alpha.2` is accepted **only** through an explicit `--version` pin (the installer prints a warning that this is an experimental build) and still verifies the release's SHA-256 checksum before installing, exactly as for a stable release. Do not omit `--prefix` while testing an alpha: without it the pinned install would replace a stable `~/.local/bin/mozhi`.
+
+Alternatively, download a source-built tarball manually without the installer:
 
 ```sh
 mkdir -p ~/.mozhi-alpha && cd ~/.mozhi-alpha
-curl -fsSLO https://github.com/crossberry-in/mozhi/releases/download/v3.20.0-alpha.1/mozhi-3.20.0-alpha.1-linux-x86_64.tar.gz
+curl -fsSLO https://github.com/crossberry-in/mozhi/releases/download/v3.20.0-alpha.2/mozhi-3.20.0-alpha.2-linux-x86_64.tar.gz
 sha256sum -c checksums-sha256.txt   # from the same release page
-tar xzf mozhi-3.20.0-alpha.1-linux-x86_64.tar.gz && chmod +x mozhi
-~/.mozhi-alpha/mozhi --version      # → Mozhi 3.20.0-alpha.1
+tar xzf mozhi-3.20.0-alpha.2-linux-x86_64.tar.gz && chmod +x mozhi
+~/.mozhi-alpha/mozhi --version      # → Mozhi 3.20.0-alpha.2
 ```
 
 Your stable `mz` command stays exactly where it is; the alpha is only reachable through the explicit path, and deleting `~/.mozhi-alpha` removes it completely. Alphas are for testing and bug reports, not for production use.
 
-Alpha asset coverage: [`v3.20.0-alpha.2`](https://github.com/crossberry-in/mozhi/releases/tag/v3.20.0-alpha.2) publishes linux-x86_64 (the full native build), linux-arm64, static musl builds for Alpine (x86_64 + ARM64 — runtime-verified, the ARM64 one under qemu emulation), and macOS x86_64/ARM64 (build-verified). Windows remains a documented platform gap: the interpreter threads unconditionally through pthreads and needs a real port first. Cross targets are interpreter-only — HTTPS reports the documented no-TLS error and SQLite the documented no-DB error; only the linux-x86_64 artifact embeds the native compiler.
+Alpha asset coverage at `v3.20.0-alpha.2`, two channels:
+
+- **Binary release page** (installer): interpreter builds for linux-x86_64, linux-arm64, Alpine x86_64/ARM64 (static musl), macOS x86_64/ARM64 and Android ARM64/x86_64 (Termux/Bionic, build-verified), plus the Go TUI for five platforms, per-target test reports and `build-metadata.json`. Linux/Alpine targets were executed on native runners; macOS/Android binaries are cross-compiled and must be verified after install with `mz --version`.
+- **Development-repo tarballs**: linux-x86_64 (the full native build with the embedded native compiler), linux-arm64, static musl builds for Alpine (x86_64 + ARM64 — runtime-verified, the ARM64 one under qemu emulation), and macOS x86_64/ARM64 (build-verified). Cross targets are interpreter-only — HTTPS reports the documented no-TLS error and SQLite the documented no-DB error; only the linux-x86_64 artifact embeds the native compiler.
+
+Windows remains a documented platform gap on both channels: the interpreter threads unconditionally through pthreads and needs a real port first.
 
 ## Manual installation
 
