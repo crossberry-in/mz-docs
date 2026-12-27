@@ -130,6 +130,8 @@ tar xzf mozhi-3.20.0-alpha.1-linux-x86_64.tar.gz && chmod +x mozhi
 
 Your stable `mz` command stays exactly where it is; the alpha is only reachable through the explicit path, and deleting `~/.mozhi-alpha` removes it completely. Alphas are for testing and bug reports, not for production use.
 
+Alpha asset coverage: [`v3.20.0-alpha.2`](https://github.com/crossberry-in/mozhi/releases/tag/v3.20.0-alpha.2) publishes linux-x86_64 (the full native build), linux-arm64, static musl builds for Alpine (x86_64 + ARM64 — runtime-verified, the ARM64 one under qemu emulation), and macOS x86_64/ARM64 (build-verified). Windows remains a documented platform gap: the interpreter threads unconditionally through pthreads and needs a real port first. Cross targets are interpreter-only — HTTPS reports the documented no-TLS error and SQLite the documented no-DB error; only the linux-x86_64 artifact embeds the native compiler.
+
 ## Manual installation
 
 Download the asset matching your operating system, architecture and libc from the official release page. Verify the checksum published for that exact release before executing it. Install it into a directory on your `PATH`, then run `mz --version`.
