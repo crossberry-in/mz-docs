@@ -116,6 +116,20 @@ mz hello.mz
 
 If the shell cannot find the command, check that the install directory is on `PATH` (the installer tells you when it is not; `--add-path` updates supported profile files). If execution fails, confirm that the binary matches the device architecture and libc.
 
+## Experimental alpha channel
+
+Experimental builds are published as GitHub **pre-releases** (for example [`v3.20.0-alpha.1`](https://github.com/crossberry-in/mozhi/releases/tag/v3.20.0-alpha.1)) and are **not** picked up by the one-line installer, which keeps resolving stable releases. To try an alpha without touching a stable installation, download it explicitly into an isolated directory and invoke it by path:
+
+```sh
+mkdir -p ~/.mozhi-alpha && cd ~/.mozhi-alpha
+curl -fsSLO https://github.com/crossberry-in/mozhi/releases/download/v3.20.0-alpha.1/mozhi-3.20.0-alpha.1-linux-x86_64.tar.gz
+sha256sum -c checksums-sha256.txt   # from the same release page
+tar xzf mozhi-3.20.0-alpha.1-linux-x86_64.tar.gz && chmod +x mozhi
+~/.mozhi-alpha/mozhi --version      # → Mozhi 3.20.0-alpha.1
+```
+
+Your stable `mz` command stays exactly where it is; the alpha is only reachable through the explicit path, and deleting `~/.mozhi-alpha` removes it completely. Alphas are for testing and bug reports, not for production use.
+
 ## Manual installation
 
 Download the asset matching your operating system, architecture and libc from the official release page. Verify the checksum published for that exact release before executing it. Install it into a directory on your `PATH`, then run `mz --version`.
