@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1100" role="img" aria-labelledby="title desc">
+<title id="title">Mozhi compiler and runtime architecture overview</title>
+<desc id="desc">Architecture redrawn from the user-provided reference image. It shows the interpreter, package manager, C++ interpreter, import resolver, native standard library, WASM SDK, mozhi-fast VM, host C compiler, native executable, self-host frontend/backend, Rust compiler toolchain, MIR optimizer, MZX encoder, runtime engine and native emitter.</desc>
+<rect width="1500" height="940" fill="#050817"/>
+<style>
+text{font-family:Inter,'Noto Sans Tamil',Arial,sans-serif;fill:#e9f2ff}.node{stroke-width:2;rx:13}.front{fill:#092232;stroke:#00c7e8}.back{fill:#092b27;stroke:#00d99c}.db{fill:#211542;stroke:#a78bfa}.ext{fill:#121b2d;stroke:#94a3b8}.nt{font-size:18px;font-weight:650;text-anchor:middle}.sub{font-size:13px;fill:#9eb2c7;text-anchor:middle}.tag{fill:#111d31;stroke:#41506b;stroke-width:1}.tagt{font-size:12px;fill:#9db0c9;text-anchor:middle}.edge{stroke:#50627f;stroke-width:2;fill:none;stroke-dasharray:6 5}
+</style>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="none" stroke="#71839e" stroke-width="1"/></marker></defs>
+<g class="edge" marker-end="url(#arrow)">
+<path d="M240 245 H350"/><path d="M850 115 H950"/><path d="M750 160 V195"/><path d="M550 245 H650"/><path d="M850 245 H950"/><path d="M1150 245 H1260"/>
+<path d="M550 435 H650"/><path d="M850 435 H950"/><path d="M1150 435 H1260"/>
+<path d="M550 655 H650"/><path d="M850 655 H950"/>
+<path d="M550 835 H650"/><path d="M550 945 H650"/>
+</g>
+<g>
+<rect class="node ext" x="70" y="200" width="190" height="90"/><text class="nt" x="165" y="237">Interpreter CLI</text><text class="sub" x="165" y="263">npm / mz launcher</text>
+<rect class="node front" x="350" y="200" width="200" height="90"/><text class="nt" x="450" y="237">npm launcher</text><text class="sub" x="450" y="263">@crossberryweb/mozhi</text>
+<rect class="node back" x="650" y="200" width="200" height="90"/><text class="nt" x="750" y="237">C++ interpreter</text><text class="sub" x="750" y="263">mozhi / mz (C++17)</text>
+<rect class="node back" x="950" y="200" width="200" height="90"/><text class="nt" x="1050" y="237">Import resolver</text><text class="sub" x="1050" y="263">local → pkg → native</text>
+<rect class="node back" x="1260" y="200" width="190" height="90"/><text class="nt" x="1355" y="237">Native stdlib</text><text class="sub" x="1355" y="263">web · json · fs · db · http</text>
+<rect class="node ext" x="70" y="390" width="190" height="90"/><text class="nt" x="165" y="427">Web runner</text><text class="sub" x="165" y="453">script / ESM / Worker</text>
+<rect class="node front" x="350" y="390" width="200" height="90"/><text class="nt" x="450" y="427">mozhi-wasm SDK</text><text class="sub" x="450" y="453">jsDelivr CDN</text>
+<rect class="node back" x="650" y="390" width="200" height="90"/><text class="nt" x="750" y="427">mozhi-fast</text><text class="sub" x="750" y="453">VM + native emitter</text>
+<rect class="node ext" x="950" y="390" width="200" height="90"/><text class="nt" x="1050" y="427">Host C compiler</text><text class="sub" x="1050" y="453">cc / gcc</text>
+<rect class="node db" x="1260" y="390" width="190" height="90"/><text class="nt" x="1355" y="427">Native executable</text><text class="sub" x="1355" y="453">host target output</text>
+<text x="70" y="570" font-size="16" fill="#fbbf24">Mozhi-ல் எழுதப்பட்ட compiler (self-host)</text>
+<rect class="node back" x="350" y="590" width="200" height="90"/><text class="nt" x="450" y="627">Mozhi backend</text><text class="sub" x="450" y="653">native/*.mz · x86/arm/rv</text>
+<rect class="node back" x="650" y="590" width="200" height="90"/><text class="nt" x="750" y="627">Self-host frontend</text><text class="sub" x="750" y="653">selfhost/*.mz · mzc</text>
+<rect class="node db" x="1260" y="590" width="190" height="90"/><text class="nt" x="1355" y="627">.mzx / ELF</text><text class="sub" x="1355" y="653">MZX 2.0 · standalone</text>
+<text x="350" y="745" font-size="16" fill="#fbbf24">Rust native toolchain 3.12 (experimental)</text>
+<rect class="node back" x="350" y="770" width="200" height="90"/><text class="nt" x="450" y="807">Rust mz CLI</text><text class="sub" x="450" y="833">3.12 experimental</text>
+<rect class="node back" x="650" y="770" width="200" height="90"/><text class="nt" x="750" y="807">Scalar frontend</text><text class="sub" x="750" y="833">compiler/frontend</text>
+<rect class="node back" x="950" y="770" width="200" height="90"/><text class="nt" x="1050" y="807">MIR + optimizer</text><text class="sub" x="1050" y="833">typed, bounded</text>
+<rect class="node back" x="1260" y="770" width="190" height="90"/><text class="nt" x="1355" y="807">MZX encoder</text><text class="sub" x="1355" y="833">compiler/mzx</text>
+</g>
+<g>
+<rect class="tag" x="280" y="220" width="55" height="25" rx="12"/><text class="tagt" x="307" y="237">run</text>
+<rect class="tag" x="570" y="220" width="60" height="25" rx="12"/><text class="tagt" x="600" y="237">spawn</text>
+<rect class="tag" x="870" y="220" width="60" height="25" rx="12"/><text class="tagt" x="900" y="237">import</text>
+<rect class="tag" x="1170" y="220" width="65" height="25" rx="12"/><text class="tagt" x="1202" y="237">native</text>
+<rect class="tag" x="280" y="410" width="55" height="25" rx="12"/><text class="tagt" x="307" y="427">CDN</text>
+<rect class="tag" x="570" y="410" width="60" height="25" rx="12"/><text class="tagt" x="600" y="427">VM</text>
+<rect class="tag" x="870" y="410" width="60" height="25" rx="12"/><text class="tagt" x="900" y="427">C code</text>
+<rect class="tag" x="1170" y="410" width="65" height="25" rx="12"/><text class="tagt" x="1202" y="427">link</text>
+<rect class="tag" x="570" y="610" width="60" height="25" rx="12"/><text class="tagt" x="600" y="627">JSON v1</text>
+<rect class="tag" x="870" y="610" width="60" height="25" rx="12"/><text class="tagt" x="900" y="627">MZX</text>
+<rect class="tag" x="570" y="790" width="60" height="25" rx="12"/><text class="tagt" x="600" y="807">.mz</text>
+<rect class="tag" x="870" y="790" width="60" height="25" rx="12"/><text class="tagt" x="900" y="807">MIR</text>
+<rect class="tag" x="1170" y="790" width="65" height="25" rx="12"/><text class="tagt" x="1202" y="807">encode</text>
+</g>
+<rect class="node back" x="350" y="900" width="200" height="90"/><text class="nt" x="450" y="937">Runtime engine</text><text class="sub" x="450" y="963">lazy JIT</text><rect class="node back" x="650" y="900" width="200" height="90"/><text class="nt" x="750" y="937">Native emitter</text><text class="sub" x="750" y="963">x64 / ARM64</text>
+<g transform="translate(80 1060)"><rect width="15" height="12" rx="3" fill="#092232" stroke="#00c7e8"/><text class="sub" x="23" y="11" text-anchor="start">Frontend</text><rect x="130" width="15" height="12" rx="3" fill="#092b27" stroke="#00d99c"/><text class="sub" x="153" y="11" text-anchor="start">Backend</text><rect x="260" width="15" height="12" rx="3" fill="#211542" stroke="#a78bfa"/><text class="sub" x="283" y="11" text-anchor="start">Database / artifact</text><rect x="460" width="15" height="12" rx="3" fill="#121b2d" stroke="#94a3b8"/><text class="sub" x="483" y="11" text-anchor="start">External</text></g>
+</svg>
