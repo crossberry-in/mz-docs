@@ -3,7 +3,7 @@ title: Mozhi 3.20.0 — Architecture & Performance Research
 description: Research notes for the 3.20.0 alpha and tera comparisons, compiler architecture, self-hosting progress, benchmark methodology and verified limitations.
 section: Development
 icon: activity
-order: 27
+order: 28
 ---
 
 This page consolidates the two reference images and the related source-level findings for Mozhi 3.20.0. It distinguishes **values transcribed from the supplied comparison image** from the independently documented **Tera benchmark report** in the Mozhi source repository. These are separate datasets and must not be blended.
