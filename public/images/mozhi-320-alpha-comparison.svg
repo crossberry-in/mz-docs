@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 850" role="img" aria-labelledby="title desc">
+<title id="title">Mozhi 3.20.0 alpha.1, alpha.2 and tera benchmark comparison</title>
+<desc id="desc">Percentage change against Mozhi 3.20.0 stable. Negative values indicate faster execution; positive values indicate slower execution. Values transcribed from the user-provided benchmark image.</desc>
+<rect width="1400" height="850" fill="#fff"/>
+<style>
+text{font-family:Inter,'Noto Sans Tamil',Arial,sans-serif;fill:#171717}.title{font-size:30px;font-weight:700}.axis{font-size:15px;fill:#555}.label{font-size:16px}.value{font-size:13px}.legend{font-size:16px}.grid{stroke:#ddd;stroke-width:1}.zero{stroke:#333;stroke-width:2}
+</style>
+<text x="700" y="42" text-anchor="middle" class="title">Mozhi 3.20.0: alpha.1 vs alpha.2 vs tera — benchmark comparison</text>
+<g class="grid">
+<line x1="330" y1="85" x2="330" y2="760"/><line x1="455" y1="85" x2="455" y2="760"/><line x1="580" y1="85" x2="580" y2="760"/><line x1="705" y1="85" x2="705" y2="760"/><line x1="830" y1="85" x2="830" y2="760"/><line x1="955" y1="85" x2="955" y2="760"/><line x1="1080" y1="85" x2="1080" y2="760"/><line x1="1205" y1="85" x2="1205" y2="760"/>
+</g>
+<line x1="705" y1="85" x2="705" y2="760" class="zero"/>
+<g class="axis" text-anchor="middle"><text x="330" y="785">-60</text><text x="455" y="785">-40</text><text x="580" y="785">-20</text><text x="705" y="785">0</text><text x="830" y="785">20</text><text x="955" y="785">40</text><text x="1080" y="785">60</text><text x="1205" y="785">80</text></g>
+<g class="label" text-anchor="end">
+<text x="305" y="132">strings</text><text x="305" y="182">startup</text><text x="305" y="232">pow_int</text><text x="305" y="282">recursion</text><text x="305" y="332">int_arith</text><text x="305" y="382">arrays</text><text x="305" y="432">loop 10 lakh</text><text x="305" y="482">funcalls</text><text x="305" y="532">float_arith</text><text x="305" y="582">loop 1 crore</text><text x="305" y="632">fib(30)</text><text x="305" y="682">calls 20 lakh</text><text x="305" y="732">float 50 lakh</text>
+</g>
+<g fill="#ff896c"><rect x="398.75" y="105" width="306.25" height="15"/><rect x="705" y="155" width="31.25" height="15"/><rect x="692.5" y="205" width="12.5" height="15"/><rect x="703.75" y="255" width="1.25" height="15"/><rect x="692.5" y="305" width="12.5" height="15"/><rect x="705" y="355" width="18.75" height="15"/><rect x="667.5" y="405" width="37.5" height="15"/><rect x="680" y="455" width="25" height="15"/><rect x="642.5" y="505" width="62.5" height="15"/><rect x="705" y="555" width="12.5" height="15"/><rect x="705" y="605" width="12.5" height="15"/><rect x="692.5" y="655" width="12.5" height="15"/><rect x="698.75" y="705" width="6.25" height="15"/></g>
+<g fill="#f04419"><rect x="398.75" y="123" width="306.25" height="15"/><rect x="705" y="173" width="18.75" height="15"/><rect x="686.25" y="223" width="18.75" height="15"/><rect x="705" y="273" width="2" height="15"/><rect x="705" y="323" width="6.25" height="15"/><rect x="705" y="373" width="6.25" height="15"/><rect x="705" y="423" width="12.5" height="15"/><rect x="680" y="473" width="25" height="15"/><rect x="655" y="523" width="50" height="15"/><rect x="705" y="573" width="31.25" height="15"/><rect x="705" y="623" width="18.75" height="15"/><rect x="692.5" y="673" width="12.5" height="15"/><rect x="686.25" y="723" width="18.75" height="15"/></g>
+<g fill="#3c4db5"><rect x="705" y="141" width="31.25" height="15"/><rect x="705" y="191" width="393.75" height="15"/><rect x="705" y="241" width="118.75" height="15"/><rect x="705" y="291" width="100" height="15"/><rect x="705" y="341" width="68.75" height="15"/><rect x="705" y="391" width="56.25" height="15"/><rect x="705" y="441" width="6.25" height="15"/><rect x="705" y="491" width="2" height="15"/><rect x="698.75" y="541" width="6.25" height="15"/><rect x="705" y="591" width="50" height="15"/><rect x="705" y="641" width="12.5" height="15"/><rect x="705" y="691" width="6.25" height="15"/><rect x="705" y="741" width="6.25" height="15"/></g>
+<g class="value">
+<text x="390" y="117" text-anchor="end">-49%</text><text x="390" y="135" text-anchor="end">-49%</text><text x="744" y="153">+5%</text>
+<text x="741" y="167">+5%</text><text x="729" y="185">+3%</text><text x="1107" y="203">+63%</text>
+<text x="687" y="217" text-anchor="end">-2%</text><text x="680" y="235" text-anchor="end">-3%</text><text x="831" y="253">+19%</text>
+<text x="696" y="267" text-anchor="end">~0%</text><text x="714" y="285">+0%</text><text x="813" y="303">+16%</text>
+<text x="687" y="317" text-anchor="end">-2%</text><text x="718" y="335">+1%</text><text x="781" y="353">+11%</text>
+<text x="728" y="367">+3%</text><text x="717" y="385">+1%</text><text x="769" y="403">+9%</text>
+<text x="660" y="417" text-anchor="end">-6%</text><text x="724" y="435">+2%</text><text x="718" y="453">+1%</text>
+<text x="673" y="467" text-anchor="end">-4%</text><text x="673" y="485" text-anchor="end">-2%</text><text x="714" y="503">+0%</text>
+<text x="635" y="517" text-anchor="end">-5%</text><text x="648" y="535" text-anchor="end">-4%</text><text x="690" y="553" text-anchor="end">-1%</text>
+<text x="722" y="567">+2%</text><text x="741" y="585">+5%</text><text x="761" y="603">+8%</text>
+<text x="722" y="617">+2%</text><text x="729" y="635">+3%</text><text x="723" y="653">+2%</text>
+<text x="687" y="667" text-anchor="end">-2%</text><text x="680" y="685" text-anchor="end">-2%</text><text x="719" y="703">+1%</text>
+<text x="693" y="717" text-anchor="end">-1%</text><text x="680" y="735" text-anchor="end">-3%</text><text x="719" y="753">+1%</text>
+</g>
+<g class="legend"><rect x="850" y="810" width="18" height="12" fill="#ff896c"/><text x="876" y="821">3.20.0-alpha.1</text><rect x="1045" y="810" width="18" height="12" fill="#f04419"/><text x="1071" y="821">3.20.0-alpha.2</text><rect x="850" y="832" width="18" height="12" fill="#3c4db5"/><text x="876" y="843">3.20.0-tera</text></g>
+</svg>
