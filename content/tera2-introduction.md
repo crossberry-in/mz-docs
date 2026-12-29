@@ -34,10 +34,9 @@ The Tera 2 Stage 6 completion update reports a **TAP-1 aggregate profile** compo
 
 The maintainer update records Stage 6 as complete on branch tera/3.20.0-tera-stage6, with 11 commits on top of the Stage 5 tip 63481e5. This is a branch-level implementation report, not a claim that the work has been merged to stable or released as a production compiler.
 
-<figure>
-  <img src="/images/tera2-tap1-flow.svg" alt="Animated TAP-1 profile flow connecting interchange version 3 and binary payload 1.1." />
-  <figcaption>TAP-1 aggregate profile concept, based on the Stage 6 maintainer update.</figcaption>
-</figure>
+![Animated TAP-1 profile flow connecting interchange version 3 and binary payload 1.1.](/images/tera2-tap1-flow.svg)
+
+* Tera 2 TAP-1 aggregate profile concept, based on the Stage 6 maintainer update.
 
 ### What the milestone means
 
@@ -74,10 +73,9 @@ The documented MZ-Safe Phase 2 work adds:
 
 ## Animated multi-language benchmark
 
-<figure>
-  <img src="/images/tera2-multilang-benchmark.svg" alt="Animated horizontal bar chart comparing average execution times for Mozhi and other programming languages. Lower is faster." />
-  <figcaption>Average execution time in milliseconds. Shorter bars are faster. Animation respects reduced-motion preferences.</figcaption>
-</figure>
+![Animated horizontal bar chart comparing average execution times for Mozhi and other programming languages. Lower is faster.](/images/tera2-multilang-benchmark.svg)
+
+* Average execution time in milliseconds. Shorter bars are faster. Animation respects reduced-motion preferences.
 
 ### Full benchmark results
 
