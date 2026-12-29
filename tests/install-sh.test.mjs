@@ -275,6 +275,23 @@ test('--help exits successfully and prints usage', async () => {
   assert.equal(r.status, 0);
 });
 
+test('usage documents the tera channel alias', async () => {
+  const r = await sh([INSTALL_SH, '--help'], {});
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /--version vX\.Y\.Z\[-pre\] \| tera/);
+  assert.match(r.stdout, /The alias "tera" selects the newest/);
+});
+
+test('MOZHI_RELEASE_BASE with the tera alias fails closed (explicit tags only)', async () => {
+  const { r, tmp } = await runInstaller(['--version', 'tera'], {
+    MOZHI_RELEASE_BASE: 'http://127.0.0.1:1/unreachable',
+  });
+  assert.notEqual(r.status, 0, r.stderr);
+  assert.match(r.stderr, /MOZHI_RELEASE_BASE requires an explicit tag/);
+  assert.ok(!fs.existsSync(path.join(tmp, 'bin', 'mozhi')), 'nothing may be installed');
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
 test('public/install.sh is an executable, byte-identical copy of the root installer', () => {
   const root = path.join(ROOT, 'install.sh');
   const served = path.join(ROOT, 'public', 'install.sh');

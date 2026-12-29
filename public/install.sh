@@ -17,6 +17,12 @@
 #   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh
 #   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh -s -- --version v3.18.1
 #   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh -s -- --version v3.20.0-tera2
+#   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh -s -- --version tera
+#
+# Platform matrix for v3.20.0-tera2 (all installer platforms are published):
+#   linux glibc x86_64/arm64, alpine (musl) x86_64/arm64, macOS x86_64/arm64,
+#   Windows x86_64, and Termux/Android x86_64/arm64 (bionic PIE builds),
+#   plus mozhi-tui for linux/macOS/Windows.
 #
 # Options:
 #   --version vX.Y.Z[-pre]  Install a specific Native or pre-release build
@@ -329,10 +335,12 @@ Usage:
   install.sh [options]
 
 Options:
-  --version vX.Y.Z[-pre]
+  --version vX.Y.Z[-pre] | tera
                      Install a specific Native release; a pre-release label
-                     such as v3.20.0-alpha.2 is only installable through
-                     this explicit pin
+                     such as v3.20.0-tera2 is only installable through
+                     this explicit pin. The alias "tera" selects the newest
+                     published v*.*.*-tera* experimental build for this
+                     platform (Linux glibc/musl, macOS, Windows, Termux)
   --system           Install to /usr/local/bin
   --prefix DIR       Install to DIR/bin
   --with-tui         Also install mozhi-tui if present
@@ -525,6 +533,55 @@ resolve_latest_tag() {
   return 1
 }
 
+# Resolve the newest published tera prerelease (vX.Y.Z-teraN) that carries
+# this machine's exact native binary asset. Drafts are skipped; the release
+# is expected to be flagged prerelease, so the default stable resolver and
+# GitHub's "latest" never select a tera build implicitly.
+resolve_tera_tag() {
+  command -v curl >/dev/null 2>&1 || {
+    warn "curl is required to discover the latest tera prerelease."
+    return 1
+  }
+
+  _page=1
+  while [ "$_page" -le 20 ]; do
+    _list=$(curl -fsSL \
+      -H "Accept: application/vnd.github+json" \
+      -H "X-GitHub-Api-Version: 2022-11-28" \
+      "${API}/releases?per_page=100&page=${_page}" 2>/dev/null) || return 1
+
+    # GitHub's releases endpoint returns releases newest first.
+    _tags=$(printf '%s\n' "$_list" |
+      sed -nE 's/^[[:space:]]*"tag_name":[[:space:]]*"(v[0-9]+\.[0-9]+\.[0-9]+-tera[0-9]+)",?$/\1/p')
+
+    [ -n "$_tags" ] || {
+      _page=$((_page + 1))
+      continue
+    }
+
+    for _tag in $_tags; do
+      _release=$(curl -fsSL \
+        -H "Accept: application/vnd.github+json" \
+        -H "X-GitHub-Api-Version: 2022-11-28" \
+        "${API}/releases/tags/${_tag}" 2>/dev/null) || continue
+
+      printf '%s\n' "$_release" |
+        grep -Eq '"draft":[[:space:]]*false' || continue
+
+      # Require the exact platform binary before selecting a tera build.
+      printf '%s\n' "$_release" |
+        grep -Fq "\"name\": \"${PRIMARY_ASSET}\"" || continue
+
+      printf '%s\n' "$_tag"
+      return 0
+    done
+
+    _page=$((_page + 1))
+  done
+
+  return 1
+}
+
 # Platform detection.
 OS_NAME=$(uname -s)
 MACHINE=$(uname -m)
@@ -668,7 +725,20 @@ ui_phase 1 "Release"
 # Resolve the release. Explicit pins accept stable and pre-release Native
 # tags; the default resolver stays stable-only.
 if [ -n "$VERSION" ]; then
-  case "$VERSION" in v*) TAG="$VERSION" ;; *) TAG="v$VERSION" ;; esac
+  case "$VERSION" in
+    tera|TERA|Tera)
+      # tera channel alias: newest tera prerelease carrying this platform's
+      # asset. Mirror overrides stay pinned to exact tags, fail closed here.
+      [ -z "${MOZHI_RELEASE_BASE:-}" ] ||
+        die "MOZHI_RELEASE_BASE requires an explicit tag; the tera alias only works with live release discovery"
+      step "Resolving the latest tera prerelease..."
+      TAG=$(resolve_tera_tag) ||
+        die "No tera prerelease with $PRIMARY_ASSET found; pin one explicitly, e.g. --version v3.20.0-tera2"
+      ok "Selected tera prerelease: $TAG"
+      ;;
+    v*) TAG="$VERSION" ;;
+    *) TAG="v$VERSION" ;;
+  esac
   if is_native_tag "$TAG"; then
     :
   elif is_prerelease_tag "$TAG"; then

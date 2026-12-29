@@ -128,7 +128,7 @@ curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh -s -- \
 
 A pre-release tag such as `v3.20.0-alpha.2` is accepted **only** through an explicit `--version` pin (the installer prints a warning that this is an experimental build) and still verifies the release's SHA-256 checksum before installing, exactly as for a stable release. Do not omit `--prefix` while testing an alpha: without it the pinned install would replace a stable `~/.local/bin/mozhi`.
 
-The **tera line** installs the same way, through an explicit pin — for example the tera prerelease [`v3.20.0-tera2`](https://github.com/crossberry-in/mz-docs/releases/tag/v3.20.0-tera2) (the full source-built tarball with `std/` and `libs/` is on the [development repo](https://github.com/crossberry-in/mozhi/releases/tag/v3.20.0-tera2)):
+The **tera line** installs the same way, through an explicit pin — for example the tera prerelease [`v3.20.0-tera2`](https://github.com/crossberry-in/mz-docs/releases/tag/v3.20.0-tera2) (the full source-built tarballs with `std/` and `libs/` are on the [development repo](https://github.com/crossberry-in/mozhi/releases/tag/v3.20.0-tera2)):
 
 ```sh
 curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh -s -- \
@@ -136,7 +136,13 @@ curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh -s -- \
 ~/.mozhi-tera/bin/mozhi --version   # → Mozhi 3.20.0-tera2
 ```
 
-`v3.20.0-tera2` ships the linux-x86_64 (glibc) interpreter only; on any other platform the installer stops with an explicit error instead of installing a wrong binary.
+The `--version tera` alias is also on the install list: it selects the newest `v*.*.*-tera*` prerelease that carries your platform's binary, so the short form works on every supported platform without knowing the tag:
+
+```sh
+curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh -s -- --version tera
+```
+
+`v3.20.0-tera2` covers every installer platform: Linux (glibc, plus static musl builds for Alpine) x86_64/arm64, macOS x86_64/arm64, Windows x86_64, and Termux/Android x86_64/arm64 (bionic builds — inside Termux the installer is detected automatically through `TERMUX_VERSION`/`uname -o` and selects the android asset). On a platform without a matching asset the installer still stops with an explicit error instead of installing a wrong binary. On Termux itself the same one-liner with `--version tera` works out of the box (`pkg install curl` first if needed).
 
 Alternatively, download a source-built tarball manually without the installer:
 
