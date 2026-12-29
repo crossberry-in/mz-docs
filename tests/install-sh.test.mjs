@@ -157,6 +157,23 @@ test('--version pins the tag and --with-tui installs both binaries', async () =>
   }
 });
 
+test('prerelease pin on the tera line installs with the experimental warning', async () => {
+  const server = await startServer({});
+  const base = `http://127.0.0.1:${server.address().port}/releases/download`;
+  const PRERELEASE = 'v3.20.0-tera2';
+  try {
+    const { r, installDir, tmp } = await runInstaller(['--version', PRERELEASE], { MOZHI_RELEASE_BASE: `${base}/${PRERELEASE}` });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stderr, /Experimental pre-release v3.20.0-tera2/);
+    assert.ok(fs.existsSync(path.join(installDir, 'mozhi')));
+    const out = await runBinary(path.join(installDir, 'mozhi'));
+    assert.equal(out.out, FAKE_VERSION + '\n');
+    fs.rmSync(tmp, { recursive: true, force: true });
+  } finally {
+    await stopServer(server);
+  }
+});
+
 test('MOZHI_RELEASE_BASE without --version fails closed', async () => {
   const server = await startServer({});
   const base = `http://127.0.0.1:${server.address().port}/releases/download`;

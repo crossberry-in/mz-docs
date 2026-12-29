@@ -6,7 +6,8 @@
 #
 # Native releases ONLY:
 #   - Accepts tags: vX.Y.Z (stable) and vX.Y.Z-<prerelease> (experimental
-#     alpha/beta builds, installable only through an explicit --version pin)
+#     alpha/beta/tera builds, installable only through an explicit
+#     --version pin, e.g. --version v3.20.0-tera2)
 #   - Rejects tags: wasm-vX.Y.Z and all non-native tags
 #   - Requires the platform's native binary asset in the release
 #   - Verifies SHA-256 before installation
@@ -15,6 +16,7 @@
 #   curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh
 #   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh
 #   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh -s -- --version v3.18.1
+#   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh -s -- --version v3.20.0-tera2
 #
 # Options:
 #   --version vX.Y.Z[-pre]  Install a specific Native or pre-release build

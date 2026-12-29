@@ -116,7 +116,7 @@ mz hello.mz
 
 If the shell cannot find the command, check that the install directory is on `PATH` (the installer tells you when it is not; `--add-path` updates supported profile files). If execution fails, confirm that the binary matches the device architecture and libc.
 
-## Experimental alpha channel
+## Experimental pre-release channels (alpha, tera)
 
 Experimental builds are published as **pre-releases** on the binary release page — for example [`v3.20.0-alpha.2`](https://github.com/crossberry-in/mz-docs/releases/tag/v3.20.0-alpha.2) — and as source-built tarballs on the [development repo](https://github.com/crossberry-in/mozhi/releases/tag/v3.20.0-alpha.2). The default one-line installer keeps resolving stable releases only; to install an alpha, pin the exact version and isolate it in its own prefix:
 
@@ -127,6 +127,16 @@ curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh -s -- \
 ```
 
 A pre-release tag such as `v3.20.0-alpha.2` is accepted **only** through an explicit `--version` pin (the installer prints a warning that this is an experimental build) and still verifies the release's SHA-256 checksum before installing, exactly as for a stable release. Do not omit `--prefix` while testing an alpha: without it the pinned install would replace a stable `~/.local/bin/mozhi`.
+
+The **tera line** installs the same way, through an explicit pin — for example the tera prerelease [`v3.20.0-tera2`](https://github.com/crossberry-in/mz-docs/releases/tag/v3.20.0-tera2) (the full source-built tarball with `std/` and `libs/` is on the [development repo](https://github.com/crossberry-in/mozhi/releases/tag/v3.20.0-tera2)):
+
+```sh
+curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh -s -- \
+  --version v3.20.0-tera2 --prefix "$HOME/.mozhi-tera"
+~/.mozhi-tera/bin/mozhi --version   # → Mozhi 3.20.0-tera2
+```
+
+`v3.20.0-tera2` ships the linux-x86_64 (glibc) interpreter only; on any other platform the installer stops with an explicit error instead of installing a wrong binary.
 
 Alternatively, download a source-built tarball manually without the installer:
 
