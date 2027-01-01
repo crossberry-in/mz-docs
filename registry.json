@@ -3,6 +3,7 @@
   "registry": {
     "name": "MZLib",
     "package_url": "https://mzlib.vercel.app",
-    "enabled": true
+    "enabled": true,
+    "default_publisher": "crossberry-in"
   }
 }

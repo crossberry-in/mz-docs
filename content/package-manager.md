@@ -7,6 +7,16 @@ order: 11
 ---
 Mozhi package management is being developed as a layer around the language's module system and the MZX 2.0 packaging toolchain. The documentation distinguishes the desired workflow from commands that are already present in a released CLI.
 
+## Registry integration (publisher-qualified installs)
+
+Since the dynamic registry integration, `mz pkg add <name|publisher/name[@ver]>`
+installs through the public registry with **official-first resolution**
+(the official publisher comes from the registry configuration document),
+lists alternative verified publishers for an explicit choice when the
+official package is missing (and never installs one automatically), and
+`mz registry show|status|refresh|verify` manages the dynamic registry
+configuration. Full details: [MZ registry](/docs/mz-registry/).
+
 ## Current status
 
 Package management milestones **M1 and M2 shipped in [Mozhi 3.14.0](https://github.com/crossberry-in/mozhi-doc/releases/tag/v3.14.0)** (the first stable package-manager release). That release includes:
