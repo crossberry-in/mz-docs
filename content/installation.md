@@ -163,6 +163,22 @@ Alpha asset coverage at `v3.20.0-alpha.2`, two channels:
 
 Windows remains a documented platform gap on both channels: the interpreter threads unconditionally through pthreads and needs a real port first.
 
+## MZLib registry integration prerelease
+
+The MZLib Dynamic Registry Integration is distributed as the experimental source tag `v3.20.0-mzregistry1`. Its binary distribution is a separate release in this documentation repository and is published only after the native build workflow completes all target checks and uploads the matching binaries and `checksums-sha256.txt`.
+
+When that binary release is available, install it only with an explicit version pin and an isolated prefix:
+
+```sh
+curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh -s -- \\
+  --version v3.20.0-mzregistry1 --prefix "$HOME/.mozhi-mzregistry"
+~/.mozhi-mzregistry/bin/mozhi --version
+```
+
+This prerelease is not selected by the default installer. The stable `v3.20.0` installation remains unchanged. The installer still requires the exact platform asset and a matching SHA-256 entry before installing; never bypass that check.
+
+The binary workflow targets Linux glibc x86_64/ARM64, Alpine (static musl) x86_64/ARM64, and macOS Intel/Apple Silicon. Android assets are also built by the current pipeline; their verification level is recorded per target in the release reports. Check the actual release asset list and verification metadata before choosing a platform.
+
 ## Manual installation
 
 Download the asset matching your operating system, architecture and libc from the official release page. Verify the checksum published for that exact release before executing it. Install it into a directory on your `PATH`, then run `mz --version`.
