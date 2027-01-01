@@ -32,7 +32,7 @@ v3.20.0 carries **platform binaries** for Linux x86_64/ARM64 (glibc), Alpine x86
 3. It downloads the binary and `checksums-sha256.txt`, and verifies the SHA-256 digest before anything is installed. A missing checksum manifest or a mismatch aborts the install.
 4. It keeps the previous binary until the new one passes its `mz --version` smoke test; a failed upgrade restores the previous installation.
 
-You can pin a release with `--version vX.Y.Z` (the tag must be a native `vX.Y.Z` tag — `wasm-v*` tags are rejected). See the [installation guide](/docs/installation/) for the full option list and the [troubleshooting](/docs/installation/#troubleshooting) section for failure recovery.
+You can pin a stable release with `--version vX.Y.Z`. Experimental native prereleases use an explicit full tag such as `--version v3.20.0-mzregistry1`; they are never selected by the default stable resolver. `wasm-v*` tags are rejected by the native installer. See the [installation guide](/docs/installation/) for the MZLib registry prerelease example, full option list and [troubleshooting](/docs/installation/#troubleshooting).
 
 ## Verifying a release artifact
 

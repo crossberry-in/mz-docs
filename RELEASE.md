@@ -7,7 +7,7 @@ This document describes the verified release process for Mozhi — who produces 
 | Channel | Repo | Producer | Contents |
 | --- | --- | --- | --- |
 | Source release `vX.Y.Z` | `crossberry-in/mozhi` | maintainer tag + GitHub release | tagged source state, release notes, report PDF |
-| Binary release `vX.Y.Z` | `crossberry-in/mz-docs` | mozhi `release.yml` (`workflow_dispatch`, component `binaries`) | `mozhi-interpreter-*` platform binaries, TUI builds, `checksums-sha256.txt` |
+| Binary release `vX.Y.Z[-suffix]` | `crossberry-in/mz-docs` | mozhi `release.yml` (`workflow_dispatch`, component `binaries`) | `mozhi-interpreter-*` platform binaries, TUI builds, `checksums-sha256.txt`; suffix builds are prereleases and require explicit installer pins |
 | Report release `report-X.Y.Z` | `crossberry-in/mz-docs` | report publication step | the verification/benchmark report PDF |
 | WASM SDK `vX.Y.Z` | `crossberry-in/mozhi-wasm` (+ npm) | WASM release pipeline | browser/Node runtime, glue, checksums |
 
@@ -15,7 +15,7 @@ The channels advance independently. The installer resolves the newest mz-docs re
 
 ## The release sequence
 
-1. **Version preparation** — the release note is drafted from the changelog; the version is a native `vX.Y.Z` tag (`wasm-v*` tags are a separate channel).
+1. **Version preparation** — the release note is drafted from the changelog; stable binaries use `vX.Y.Z`, while experimental binaries may use `vX.Y.Z-suffix` (for example `v3.20.0-mzregistry1`). `wasm-v*` tags are a separate channel.
 2. **Tests** — the committed suites run first: `tests/native_evolution_test.py` (differential/property/boundary), interpreter suites, selfhost parity, and the documentation site suite (`npm test`) when docs change.
 3. **Build** — binaries are built by the committed pipeline (Zig cross-compile per target, the Rust compiler statically linked for Linux targets; macOS/Windows remain their recorded configurations).
 4. **Artifact verification** — each built binary is smoke-tested (`mz --version`, program execution) before it can be uploaded; unsupported platforms are never faked.
@@ -23,7 +23,7 @@ The channels advance independently. The installer resolves the newest mz-docs re
 6. **Git tag** — the tag names the source state; the binary release reuses the same version on the distribution repo.
 7. **GitHub release** — release notes carry: what changed, what was verified, exact benchmark medians with the verification chain, known limitations. **No performance claim without a committed benchmark artifact.**
 8. **Release assets** — platform binaries + TUI + checksums for binary releases; the PDF for report releases.
-9. **Installer compatibility** — the installer requires: published (non-draft, non-prerelease) release, exact platform asset present, checksum manifest listing that asset. Releases failing these checks are invisible to the installer by design.
+9. **Installer compatibility** — the default resolver requires a published, non-draft, non-prerelease stable release with the exact platform asset and checksum manifest. Experimental suffix releases are deliberately excluded from automatic stable resolution and can be installed only through an explicit `--version` pin; the same asset and checksum checks still apply.
 10. **Documentation publication** — the docs site rebuilds on push to `main` (deploy workflow) and picks up new release references; the site never hardcodes a binary version that the installer does not actually resolve.
 
 ## Verification checklist (before announcing)
