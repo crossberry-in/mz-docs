@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "registry": {
+    "name": "MZLib",
+    "package_url": "https://mzlib.vercel.app",
+    "enabled": true
+  }
+}
