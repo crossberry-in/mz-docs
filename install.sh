@@ -7,7 +7,7 @@
 # Native releases ONLY:
 #   - Accepts tags: vX.Y.Z (stable) and vX.Y.Z-<prerelease> (experimental
 #     alpha/beta/tera builds, installable only through an explicit
-#     --version pin, e.g. --version v3.20.0-tera2)
+#     --version pin, e.g. --version v3.20.0-tera3)
 #   - Rejects tags: wasm-vX.Y.Z and all non-native tags
 #   - Requires the platform's native binary asset in the release
 #   - Verifies SHA-256 before installation
@@ -16,10 +16,10 @@
 #   curl -fsSL https://mozhi-doc.mozhicb.workers.dev/install.sh | sh
 #   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh
 #   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh -s -- --version v3.18.1
-#   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh -s -- --version v3.20.0-tera2
+#   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh -s -- --version v3.20.0-tera3
 #   curl -fsSL https://cdn.jsdelivr.net/gh/crossberry-in/mz-docs@main/install.sh | sh -s -- --version tera
 #
-# Platform matrix for v3.20.0-tera2 (all installer platforms are published):
+# Platform matrix for v3.20.0-tera3 (all installer platforms are published):
 #   linux glibc x86_64/arm64, alpine (musl) x86_64/arm64, macOS x86_64/arm64,
 #   Windows x86_64, and Termux/Android x86_64/arm64 (bionic PIE builds),
 #   plus mozhi-tui for linux/macOS/Windows.
@@ -337,7 +337,7 @@ Usage:
 Options:
   --version vX.Y.Z[-pre] | tera
                      Install a specific Native release; a pre-release label
-                     such as v3.20.0-tera2 is only installable through
+                     such as v3.20.0-tera3 is only installable through
                      this explicit pin. The alias "tera" selects the newest
                      published v*.*.*-tera* experimental build for this
                      platform (Linux glibc/musl, macOS, Windows, Termux)
@@ -733,7 +733,7 @@ if [ -n "$VERSION" ]; then
         die "MOZHI_RELEASE_BASE requires an explicit tag; the tera alias only works with live release discovery"
       step "Resolving the latest tera prerelease..."
       TAG=$(resolve_tera_tag) ||
-        die "No tera prerelease with $PRIMARY_ASSET found; pin one explicitly, e.g. --version v3.20.0-tera2"
+        die "No tera prerelease with $PRIMARY_ASSET found; pin one explicitly, e.g. --version v3.20.0-tera3"
       ok "Selected tera prerelease: $TAG"
       ;;
     v*) TAG="$VERSION" ;;
