@@ -633,8 +633,8 @@ case "${LIBC_TAG}-${ARCH_TAG}" in
     TUI_ASSET="mozhi-tui-windows-amd64.exe"
     ;;
   glibc-x86_64)
-    PRIMARY_ASSET="mozhi-interpreter-linux-x86_64"
-    FALLBACK_ASSET="mozhi-interpreter-alpine-x86_64"
+    PRIMARY_ASSET="mozhi-fast-linux-x86_64"
+    FALLBACK_ASSET="mozhi-fast-linux-x86_64"
     TUI_ASSET="mozhi-tui-linux-amd64"
     ;;
   glibc-arm64)
